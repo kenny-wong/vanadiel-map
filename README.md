@@ -13,6 +13,10 @@ area by the expansion that added it.
   the sky, Escha, Reisenjima...) are markers at their entrance or beside the zone they belong to.
 - Search any of the ~290 areas (`/`), open the full list, click an area for its details.
 - The address bar keeps the view, the selected area and the filter, so a link opens the same map.
+- English or Japanese (EN / 日本語 beside the search): area and region names, expansion names and the page's words.
+  Search finds an area by either language's name.
+- With your own FFXI client: the expansions' logos, and each area's in-game map (every floor) in its info card;
+  click it for a large view (wheel or pinch to zoom, arrow keys for floors). HD maps from Remapster when you use them.
 
 Final Fantasy XI is © Square Enix. This is an unofficial fan page. The base map is a
 fan-made world map; see `source/` for where it came from.
@@ -25,6 +29,17 @@ Plain HTML, CSS and JavaScript modules in `public/`, no build step and no runtim
 npm install        # Wrangler, for the local server and deploys
 npm run dev        # http://localhost:8880
 npm test           # node --test
+```
+
+## The game's names, logos and maps (from your client)
+
+These are Square Enix's, so they are not in the repo: `tools/extract_game.py` reads them from the FFXI client named
+in the XIFO kit's `config.json` (and the HD map packs Ashita's XIPivot uses) into `public/game/` (git-ignored, about
+60 MB). It uses the XIFO World monitor's client reader (`../xifo-world-monitor/world_monitor_maps.py`). Without it the
+page still works, in English names only, with text in place of logos and no area maps.
+
+```sh
+python tools/extract_game.py            # about 4 minutes; --size 512 for smaller maps
 ```
 
 ## How the data is made

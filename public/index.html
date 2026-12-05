@@ -14,52 +14,56 @@
 
   <section id="panel" class="panel" aria-label="Map controls">
     <div class="brand">
-      <h1>Vana'diel Atlas</h1>
-      <span class="ver" id="version">v1.0.0</span>
-      <button id="panelToggle" class="icon-btn" aria-expanded="true" aria-controls="panelBody" title="Show or hide the controls">
+      <h1 data-i18n="title">Vana'diel Atlas</h1>
+      <span class="ver" id="version">v1.1.0</span>
+      <button id="panelToggle" class="icon-btn" aria-expanded="true" aria-controls="panelBody" data-i18n-title="panel" title="Show or hide the controls">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
     </div>
 
     <div class="search">
-      <input id="search" type="search" placeholder="Find an area (press /)" autocomplete="off" spellcheck="false" aria-label="Find an area" aria-controls="results">
+      <input id="search" type="search" data-i18n-ph="search" placeholder="Find an area (press /)" autocomplete="off" spellcheck="false" data-i18n-aria="search" aria-label="Find an area" aria-controls="results">
+      <div class="lang" role="group" data-i18n-aria="language" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="ja" aria-pressed="false" lang="ja">日本語</button>
+      </div>
       <ul id="results" class="results" role="listbox" hidden></ul>
     </div>
 
     <div id="panelBody" class="panel-body">
       <section class="timeline">
         <div class="label-row">
-          <label for="timeline">World as of</label>
+          <label for="timeline" data-i18n="worldAsOf">World as of</label>
           <output id="tlOut" for="timeline"></output>
         </div>
         <input id="timeline" type="range" min="0" max="8" step="1" value="8">
-        <div class="tl-ends"><span>2002</span><span>today</span></div>
-        <label class="check"><input type="checkbox" id="newOnly"> Highlight only what that step added</label>
+        <div class="tl-ends"><span>2002</span><span data-i18n="today">today</span></div>
+        <label class="check"><input type="checkbox" id="newOnly"> <span data-i18n="newOnly">Highlight only what that step added</span></label>
       </section>
 
       <section>
         <div class="label-row">
-          <h2>Expansions</h2>
-          <span class="quick"><button id="allBtn" class="link-btn">All</button> · <button id="noneBtn" class="link-btn">None</button></span>
+          <h2 data-i18n="expansions">Expansions</h2>
+          <span class="quick"><button id="allBtn" class="link-btn" data-i18n="all">All</button> · <button id="noneBtn" class="link-btn" data-i18n="none">None</button></span>
         </div>
         <div id="exps" class="exps"></div>
       </section>
 
       <section class="layers">
-        <h2>Show</h2>
-        <label class="check"><input type="checkbox" id="showShapes" checked> Coloured areas</label>
-        <label class="check"><input type="checkbox" id="showCities" checked> Cities</label>
-        <label class="check"><input type="checkbox" id="showDungeons" checked> Dungeons</label>
-        <label class="check"><input type="checkbox" id="showOther" checked> Battlefields, instances, other</label>
-        <label class="slider">Colour strength <input type="range" id="opacity" min="0.1" max="0.8" step="0.05" value="0.38"></label>
+        <h2 data-i18n="show">Show</h2>
+        <label class="check"><input type="checkbox" id="showShapes" checked> <span data-i18n="shapes">Coloured areas</span></label>
+        <label class="check"><input type="checkbox" id="showCities" checked> <span data-i18n="cities">Cities</span></label>
+        <label class="check"><input type="checkbox" id="showDungeons" checked> <span data-i18n="dungeons">Dungeons</span></label>
+        <label class="check"><input type="checkbox" id="showOther" checked> <span data-i18n="other">Battlefields, instances, other</span></label>
+        <label class="slider"><span data-i18n="strength">Colour strength</span> <input type="range" id="opacity" min="0.1" max="0.8" step="0.05" value="0.38"></label>
       </section>
 
       <details id="listBox" class="list-box">
-        <summary>All areas <span id="listCount" class="count"></span></summary>
+        <summary><span data-i18n="allAreas">All areas</span> <span id="listCount" class="count"></span></summary>
         <div id="list" class="list"></div>
       </details>
 
-      <p class="credit">
+      <p class="credit" data-i18n="credit">
         Base map: a fan-made world map of Vana'diel. Areas sorted by the
         expansion that added them. Final Fantasy XI is &copy; Square Enix;
         this is an unofficial fan page.
@@ -68,19 +72,31 @@
   </section>
 
   <aside id="info" class="info" hidden aria-live="polite">
-    <button id="infoClose" class="icon-btn close" title="Close (Esc)">
+    <button id="infoClose" class="icon-btn close" data-i18n-title="close" title="Close (Esc)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
     <div id="infoBody"></div>
   </aside>
 
-  <div class="zoombar" role="group" aria-label="Zoom">
-    <button id="zoomIn" class="icon-btn" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button id="zoomOut" class="icon-btn" title="Zoom out (-)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-    <button id="zoomFit" class="icon-btn" title="Whole world (0)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+    <div class="lb-bar">
+      <h2 id="lbTitle"></h2>
+      <span id="lbFloor" class="lb-floor"></span>
+      <button id="lbPrev" class="icon-btn" data-i18n-title="prevNext" title="Previous / next map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="lbNext" class="icon-btn" data-i18n-title="prevNext" title="Previous / next map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="lbClose" class="icon-btn" data-i18n-title="close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="lbStage" class="lb-stage"><img id="lbImg" alt="" draggable="false"></div>
+    <p class="lb-credit" data-i18n="mapCredit">Area maps from your FFXI client.</p>
   </div>
 
-  <canvas id="minimap" class="minimap" width="300" height="125" aria-label="Overview map: click to jump"></canvas>
+  <div class="zoombar" role="group" aria-label="Zoom">
+    <button id="zoomIn" class="icon-btn" data-i18n-title="zoomIn" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="zoomOut" class="icon-btn" data-i18n-title="zoomOut" title="Zoom out (-)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button id="zoomFit" class="icon-btn" data-i18n-title="zoomFit" title="Whole world (0)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+
+  <canvas id="minimap" class="minimap" width="300" height="125" data-i18n-aria="overview" aria-label="Overview map: click to jump"></canvas>
   <div id="tip" class="tip" hidden></div>
   <noscript><p class="noscript">This map needs JavaScript.</p></noscript>
 </body>

@@ -1,0 +1,107 @@
+// The page's words in English and Japanese, free of the DOM so it can be tested.
+// Area and region names come from the player's FFXI client (game/names.json); these are the page's own words.
+
+export const LANGS = ["en", "ja"];
+
+export const STRINGS = {
+  title: { en: "Vana'diel Atlas", ja: "ヴァナ・ディール地図帳" },
+  search: { en: "Find an area (press /)", ja: "エリアを検索（/ キー）" },
+  worldAsOf: { en: "World as of", ja: "この時点の世界" },
+  today: { en: "today", ja: "現在" },
+  custom: { en: "custom choice", ja: "カスタム" },
+  newOnly: { en: "Highlight only what that step added", ja: "その時に追加されたエリアだけを強調" },
+  expansions: { en: "Expansions", ja: "拡張ディスク" },
+  all: { en: "All", ja: "すべて" },
+  none: { en: "None", ja: "なし" },
+  show: { en: "Show", ja: "表示" },
+  shapes: { en: "Coloured areas", ja: "色分けエリア" },
+  cities: { en: "Cities", ja: "街" },
+  dungeons: { en: "Dungeons", ja: "ダンジョン" },
+  other: { en: "Battlefields, instances, other", ja: "バトルフィールド・インスタンスほか" },
+  strength: { en: "Colour strength", ja: "色の濃さ" },
+  allAreas: { en: "All areas", ja: "全エリア" },
+  noMatch: { en: "No areas match.", ja: "該当するエリアはありません。" },
+  noArea: { en: 'No area called "{q}"', ja: "「{q}」というエリアはありません" },
+  credit: {
+    en: "Base map: a fan-made world map of Vana'diel. Areas sorted by the expansion that added them. Final Fantasy XI is © Square Enix; this is an unofficial fan page.",
+    ja: "背景地図：ファンが作成したヴァナ・ディール世界地図。エリアは追加された拡張ディスクごとに色分けしています。FINAL FANTASY XI は © SQUARE ENIX。非公式のファンページです。",
+  },
+  type: { en: "Type", ja: "種類" },
+  region: { en: "Region", ja: "地方" },
+  added: { en: "Added", ja: "追加" },
+  onMap: { en: "On this map", ja: "この地図では" },
+  drawn: { en: "Drawn on the map (coloured area).", ja: "地図に描かれています（色分けエリア）。" },
+  beside: { en: "Not drawn on the map; marked beside {p}.", ja: "地図には描かれていません。{p} の横に表示しています。" },
+  marked: { en: "Marked where it appears on the map.", ja: "地図上の位置に表示しています。" },
+  notOnMap: { en: "Not on the map.", ja: "地図にはありません。" },
+  foundIn: { en: "Found in", ja: "入口のあるエリア" },
+  shownBeside: { en: "Shown beside", ja: "表示位置" },
+  reached: { en: "Reached from here ({n})", ja: "ここから行けるエリア（{n}）" },
+  zoomTo: { en: "Zoom to it", ja: "ここへ移動" },
+  close: { en: "Close (Esc)", ja: "閉じる（Esc）" },
+  areaMap: { en: "Area map", ja: "エリアマップ" },
+  floor: { en: "Map {n}", ja: "マップ {n}" },
+  noMap: { en: "The game has no map of this area.", ja: "このエリアのマップはゲームにありません。" },
+  noGame: { en: "Area maps need the FFXI client: run tools/extract_game.py.", ja: "エリアマップには FFXI クライアントが必要です（tools/extract_game.py）。" },
+  enlarge: { en: "Click to enlarge", ja: "クリックで拡大" },
+  prevNext: { en: "Previous / next map (arrow keys)", ja: "前／次のマップ（矢印キー）" },
+  zoomIn: { en: "Zoom in (+)", ja: "拡大（+）" },
+  zoomOut: { en: "Zoom out (-)", ja: "縮小（-）" },
+  zoomFit: { en: "Whole world (0)", ja: "世界全体（0）" },
+  panel: { en: "Show or hide the controls", ja: "操作パネルの表示／非表示" },
+  language: { en: "Language", ja: "言語" },
+  overview: { en: "Overview map: click to jump", ja: "全体図：クリックで移動" },
+  mapCredit: {
+    en: "Area maps from your FFXI client (© Square Enix); HD maps where installed by Remapster (spalose, CC BY-SA 4.0).",
+    ja: "エリアマップは FFXI クライアントより（© SQUARE ENIX）。HD マップは Remapster（spalose、CC BY-SA 4.0）。",
+  },
+};
+
+// Expansion names: [full, short]
+export const EXP_NAMES = {
+  original: { en: ["Original release", "Original"], ja: ["ファイナルファンタジーXI", "オリジナル"] },
+  zilart: { en: ["Rise of the Zilart", "Zilart"], ja: ["ジラートの幻影", "ジラート"] },
+  cop: { en: ["Chains of Promathia", "Promathia"], ja: ["プロマシアの呪縛", "プロマシア"] },
+  toau: { en: ["Treasures of Aht Urhgan", "Aht Urhgan"], ja: ["アトルガンの秘宝", "アトルガン"] },
+  wotg: { en: ["Wings of the Goddess", "Goddess"], ja: ["アルタナの神兵", "アルタナ"] },
+  abyssea: { en: ["Abyssea add-ons", "Abyssea"], ja: ["禁断の地アビセア", "アビセア"] },
+  soa: { en: ["Seekers of Adoulin", "Adoulin"], ja: ["アドゥリンの魔境", "アドゥリン"] },
+  rov: { en: ["Rhapsodies of Vana'diel era", "Rhapsodies"], ja: ["ヴァナ・ディールの星唄", "星唄"] },
+  tvr: { en: ["The Voracious Resurgence era", "Voracious"], ja: ["蝕世のエンブリオ", "エンブリオ"] },
+};
+
+export const KIND_NAMES = {
+  field: { en: "Field", ja: "フィールド" },
+  city: { en: "City", ja: "街" },
+  dungeon: { en: "Dungeon", ja: "ダンジョン" },
+  battlefield: { en: "Battlefield", ja: "バトルフィールド" },
+  instance: { en: "Instanced area", ja: "インスタンスエリア" },
+  transport: { en: "Ship or airship", ja: "船・飛空艇" },
+  other: { en: "Other", ja: "その他" },
+};
+
+export function pickLang(saved, navLangs = []) {
+  if (LANGS.includes(saved)) return saved;
+  return [...navLangs].some((l) => String(l).toLowerCase().startsWith("ja")) ? "ja" : "en";
+}
+
+// A page string, with {name} parts filled in. Unknown keys come back as the key (easy to spot).
+export function t(key, lang, vars = {}) {
+  const e = STRINGS[key];
+  const s = e ? (e[lang] ?? e.en) : key;
+  return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
+
+export const expName = (key, lang, short = false) => (EXP_NAMES[key]?.[lang] || EXP_NAMES[key]?.en || [key, key])[short ? 1 : 0];
+export const kindName = (key, lang) => KIND_NAMES[key]?.[lang] || KIND_NAMES[key]?.en || key;
+
+// An area's name in a language: the client's Japanese name when there is one, else the catalogue's (English).
+export function areaName(zone, names, lang) {
+  return (lang === "ja" && names?.zones?.[zone.id]?.ja) || zone.name;
+}
+
+// A region's name: Japanese from the client's list when it knows the region, else as it is.
+export function regionName(region, names, lang) {
+  if (!region) return region;
+  return (lang === "ja" && names?.regions?.[region]) || region;
+}

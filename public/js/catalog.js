@@ -39,14 +39,16 @@ export function timelineIndex(set) {
   return -1;
 }
 
-// Lower case, no accents or apostrophes, single spaces: "Pso'Xja" -> "psoxja".
+// Lower case, no accents or apostrophes, single spaces: "Pso'Xja" -> "psoxja". Japanese is kept: full-width
+// forms made plain (NFKC), the long-vowel mark and middle dot dropped ("ソ・ジヤ" -> "ソジヤ").
 export function fold(s) {
   return String(s || "")
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "") // Latin accents
+    .normalize("NFKC") // put Japanese voiced marks back on their kana
     .toLowerCase()
-    .replace(/['’`\-_.]/g, "")
-    .replace(/[^a-z0-9[\] ]+/g, " ")
+    .replace(/['\u2019`\-_.\u30fc\u30fb\uff65]/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}[\] ]+/gu, " ") // letters of any script: Japanese names are searched too
     .replace(/\s+/g, " ")
     .trim();
 }
