@@ -1,0 +1,48 @@
+# Vana'diel Atlas
+
+A zoomable world map of Vana'diel, the world of Final Fantasy XI, that colours every
+area by the expansion that added it.
+
+- Drag, scroll, pinch or use the arrow keys and `+` / `-` to move around a 14400 x 6000 px map.
+- Each zone drawn on the map is a coloured area: blue for the original release, amber for
+  Rise of the Zilart, violet for Chains of Promathia, red for Treasures of Aht Urhgan, pink for
+  Wings of the Goddess, green for Seekers of Adoulin, and so on.
+- Turn expansions on and off, or move the **World as of** slider to see the world as it was
+  after each release. "Highlight only what that step added" fades everything older.
+- Cities, dungeons, battlefields and areas that aren't drawn on the map (Abyssea, Dynamis,
+  the sky, Escha, Reisenjima...) are markers at their entrance or beside the zone they belong to.
+- Search any of the ~290 areas (`/`), open the full list, click an area for its details.
+- The address bar keeps the view, the selected area and the filter, so a link opens the same map.
+
+Final Fantasy XI is © Square Enix. This is an unofficial fan page. The base map is a
+fan-made world map; see `source/` for where it came from.
+
+## Run it
+
+Plain HTML, CSS and JavaScript modules in `public/`, no build step and no runtime dependencies.
+
+```sh
+npm install        # Wrangler, for the local server and deploys
+npm run dev        # http://localhost:8880
+npm test           # node --test
+```
+
+## How the data is made
+
+| File | Made by | What it holds |
+|---|---|---|
+| `source/world-map.jpg` | (input) | The base map, 14400 x 6000 px |
+| `public/tiles/` | `python tools/make_tiles.py` | 512 px WebP tiles, 6 zoom levels, plus `overview.webp` |
+| `tools/places.json` | by hand | Seed points inside each drawn zone; marker spots for cities and dungeons |
+| `public/data/zone-shapes.json` | `python tools/make_zones.py` | One outline per drawn zone |
+| `tools/areas.json` | by hand | Every area: name, expansion, type, region, parent |
+| `public/data/zones.json` | `npm run build:catalog` | What the page loads: areas + shapes + marker spots |
+
+`make_zones.py` finds the zone maps drawn on the base map (inland pixels with many fine
+lines or a fill unlike the plain parchment), keeps the drawn areas that hold a seed and
+gives every pixel to the nearest seed. To fix a border, add or move seeds in
+`tools/places.json` and run it again. The Python tools need `pillow`, and `make_zones.py`
+also `numpy`, `opencv-python-headless` and `scipy` (development only).
+
+Areas without a seed or a point are placed in a ring around their parent zone and marked
+"not drawn on the map".

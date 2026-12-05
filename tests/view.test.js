@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  MAX_SCALE, centreOn, clampView, fitView, formatHash, levelFor, parseHash, screenToWorld,
+  visibleTiles, viewForBox, worldToScreen, zoomAt,
+} from "../public/js/view.js";
+
+const world = { w: 14400, h: 6000 };
+const screen = { w: 1440, h: 900 };
+const info = { width: 14400, height: 6000, tile: 512, maxLevel: 5 };
+
+test("fitView shows the whole world, centred", () => {
+  const v = fitView(world, screen, 1);
+  assert.equal(v.s, 0.1);
+  assert.equal(v.x, 0);
+  assert.equal(v.y, (900 - 600) / 2);
+});
+
+test("zoomAt keeps the point under the cursor still", () => {
+  const v = { x: 30, y: -40, s: 0.2 };
+  const before = screenToWorld(v, 500, 300);
+  const after = screenToWorld(zoomAt(v, 2.5, 500, 300), 500, 300);
+  assert.ok(Math.abs(before.x - after.x) < 1e-9 && Math.abs(before.y - after.y) < 1e-9);
+});
+
+test("screen and world conversions are inverses", () => {
+  const v = { x: 12, y: 34, s: 0.37 };
+  const w = screenToWorld(v, 200, 100);
+  const p = worldToScreen(v, w.x, w.y);
+  assert.ok(Math.abs(p.x - 200) < 1e-9 && Math.abs(p.y - 100) < 1e-9);
+});
+
+test("clampView limits the scale and keeps the map on screen", () => {
+  assert.equal(clampView({ x: 0, y: 0, s: 99 }, world, screen).s, MAX_SCALE);
+  const tiny = clampView({ x: 5000, y: 5000, s: 0.001 }, world, screen);
+  assert.ok(tiny.s >= 0.05 && tiny.s < 0.06);
+  assert.equal(tiny.x, screen.w - world.w * tiny.s); // kept wholly on screen when smaller than it
+  const far = clampView({ x: 99999, y: -99999, s: 1 }, world, screen);
+  assert.equal(far.x, screen.w / 2);
+  assert.equal(far.y, screen.h / 2 - world.h);
+});
+
+test("centreOn and viewForBox put the target in the middle", () => {
+  const v = centreOn(7000, 3000, 0.5, screen);
+  const c = screenToWorld(v, 720, 450);
+  assert.deepEqual([c.x, c.y], [7000, 3000]);
+  const b = viewForBox({ x: 1000, y: 1000, w: 400, h: 200 }, screen, 0.5, 10);
+  assert.equal(b.s, Math.min(1440 * 0.5 / 400, 900 * 0.5 / 200));
+});
+
+test("levelFor picks a level at least as sharp as the screen", () => {
+  assert.equal(levelFor(1, 1, 5), 5);
+  assert.equal(levelFor(0.5, 1, 5), 4);
+  assert.equal(levelFor(0.4, 1, 5), 4);
+  assert.equal(levelFor(0.25, 2, 5), 4);
+  assert.equal(levelFor(0.01, 1, 5), 0);
+  assert.equal(levelFor(3, 2, 5), 5);
+});
+
+test("visibleTiles covers the screen and stays inside the image", () => {
+  const all = visibleTiles({ x: 0, y: 0, s: 0.1 }, screen, info, 5, 0);
+  assert.equal(all.length, Math.ceil(14400 / 512) * Math.ceil(6000 / 512));
+  const last = all.at(-1);
+  assert.equal(last.x + last.w, 14400);
+  assert.equal(last.y + last.h, 6000);
+  const some = visibleTiles({ x: -5000, y: -2000, s: 1 }, screen, info, 5, 0);
+  assert.ok(some.length > 0 && some.length < all.length);
+  for (const t of some) assert.ok(t.x < 5000 + 1440 && t.x + t.w > 5000);
+  const low = visibleTiles({ x: 0, y: 0, s: 0.1 }, screen, info, 2, 0);
+  assert.equal(low[0].f, 8);
+});
+
+test("hash round-trips the view, area and expansions", () => {
+  const h = formatHash({ cx: 7000.4, cy: 2999.6, s: 0.23456, area: 102, exps: ["original", "zilart"] });
+  assert.equal(h, "#@7000,3000,0.2346&a=102&e=original.zilart");
+  assert.deepEqual(parseHash(h), { cx: 7000, cy: 3000, s: 0.2346, area: 102, exps: ["original", "zilart"] });
+  assert.deepEqual(parseHash("#e="), { exps: [] });
+});
+
+test("parseHash ignores junk", () => {
+  assert.deepEqual(parseHash("#@1,2,0&a=x&e=<script>&foo"), {});
+  assert.deepEqual(parseHash(""), {});
+  assert.deepEqual(parseHash(undefined), {});
+});
