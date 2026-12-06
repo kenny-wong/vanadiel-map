@@ -21,6 +21,8 @@ area by the expansion that added it.
 Final Fantasy XI is © Square Enix. This is an unofficial fan page. The base map is a
 fan-made world map; see `source/` for where it came from.
 
+Live: https://vanadiel-map.pages.dev (without the client's names, logos and maps, which stay local).
+
 ## Run it
 
 Plain HTML, CSS and JavaScript modules in `public/`, no build step and no runtime dependencies.
@@ -29,6 +31,7 @@ Plain HTML, CSS and JavaScript modules in `public/`, no build step and no runtim
 npm install        # Wrangler, for the local server and deploys
 npm run dev        # http://localhost:8880
 npm test           # node --test
+npm run deploy     # Cloudflare Pages; copies public/ to .deploy/ without game/ first
 ```
 
 ## The game's names, logos and maps (from your client)
