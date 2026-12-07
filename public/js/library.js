@@ -3,8 +3,9 @@
 import {
   ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, conOf, detectsOf, ecoName, expandMobs, huntBand,
   fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets, ringRadius,
-  itemWords, ringTurn, strongestByGroup, studyLinks, turned,
+  itemWords, ringTurn, strongestByGroup, studyLinks, turned, VOID_MAP_TIER, voidLadder, voidSource,
 } from "./mobs.js";
+import { abyssiteName } from "./i18n.js";
 import { bbox } from "./catalog.js";
 import { declutter } from "./labels.js";
 import { dropText, nmKindName, span, spawnLines } from "./points.js";
@@ -40,7 +41,7 @@ export function setupMonsters(ctx) {
 
   // ---- settings: key places switched on, hunting level ----
   const saved = ctx.saved || {};
-  state.kp = { hnm: true, pop: false, home: false, guide: false, crag: true, maw: false, waypoint: false };
+  state.kp = { hnm: true, pop: false, void: false, home: false, guide: false, crag: true, maw: false, waypoint: false };
   if (saved.kp && typeof saved.kp === "object") for (const k of KEY_KINDS) if (typeof saved.kp[k] === "boolean") state.kp[k] = saved.kp[k];
   state.hunt = { lo: 10, hi: 15, mode: "solo" };
   if (saved.hunt && typeof saved.hunt === "object") {
@@ -58,7 +59,9 @@ export function setupMonsters(ctx) {
   api.player = player;
 
   // ======== key places on the world map ========
-  const places = keyPlaces(raw).filter((p) => byId.has(p.zone));
+  // (the Voidwalker NMs: the map shows each area's boss, its card the whole ladder of the area)
+  const allPlaces = keyPlaces(raw).filter((p) => byId.has(p.zone));
+  const places = allPlaces.filter((p) => p.kind !== "void" || p.tier === VOID_MAP_TIER);
   const keysByZone = new Map();
   for (const p of places) (keysByZone.get(p.zone) || keysByZone.set(p.zone, []).get(p.zone)).push(p);
   const kpLayer = document.createElement("div");
@@ -70,12 +73,12 @@ export function setupMonsters(ctx) {
   for (const p of places) {
     const z = byId.get(p.zone);
     p.at = fitPoint(z.fit, p.x, p.z);
-    p.exact = !!p.at;
+    p.exact = !!p.at && p.kind !== "void"; // a Voidwalker NM stands at one of many spots: its mark is the middle one
     if (!p.at && z.shape) p.at = placeOnShape(raw.zones[p.zone]?.ext, bbox(z.shape), z.shape, z.at, p.x, p.z);
     if (!p.at && z.at) ringN.set(p.zone, (ringN.get(p.zone) || 0) + 1);
   }
   // the big NMs are picture cards with their name: a ring that holds one is wider
-  const isBig = (p) => p.kind === "hnm" || p.kind === "pop";
+  const isBig = (p) => p.kind === "hnm" || p.kind === "pop" || p.kind === "void";
   const kindKey = (p) => (p.lesser ? "k_lesser" : `k_${p.kind}`);
   const ringBig = new Set(places.filter((p) => !p.at && isBig(p)).map((p) => p.zone));
   const ringI = new Map();
@@ -152,7 +155,7 @@ export function setupMonsters(ctx) {
   const topOf = strongestByGroup(places, groupOf);
   const isTop = (p) => topOf.get(groupOf(p)) === p;
   const topWhere = (p) => (regionOf(p) ? ctx.regionLabel?.(regionOf(p)) || regionOf(p) : ctx.nameOf(byId.get(p.zone)));
-  const kpIcon = (p) => (p.kind === "hnm" || p.kind === "pop" ? iconOf(...familyOf(p.sp)) : `k-${p.kind}`);
+  const kpIcon = (p) => (isBig(p) ? iconOf(...familyOf(p.sp)) : `k-${p.kind}`);
   // pictures of the big NMs (game/pics.json from tools/fetch_pics.py: BG Wiki's screenshots), by name
   // ("cut": the monster cut out of its backdrop, shown bare; "box": a screenshot, shown framed)
   const picOf = (name) => {
@@ -205,7 +208,7 @@ export function setupMonsters(ctx) {
   const kindCount = Object.fromEntries(KEY_KINDS.map((k) => [k, places.filter((p) => p.kind === k).length]));
   function renderKeySwitches() {
     $("keyKinds").innerHTML = KEY_KINDS.filter((k) => kindCount[k]).map((k) => {
-      const ico = k === "hnm" ? "f-wyrm" : k === "pop" ? "k-nm" : `k-${k}`;
+      const ico = k === "hnm" ? "f-wyrm" : k === "pop" ? "k-nm" : `k-${k}`; // (void: k-void, an abyssite)
       return `<button type="button" class="kp-f kp-f-${k}" data-kpk="${k}" aria-pressed="${state.kp[k]}"><span class="kp-sw">${icon(ico, "kp-ico")}</span><span class="kp-f-nm">${esc(tr(`kp_${k}`))}</span><span class="count">${kindCount[k]}</span></button>`;
     }).join("");
   }
@@ -243,7 +246,7 @@ export function setupMonsters(ctx) {
     cards.forEach(({ p, el }, i) => {
       const r = el.getBoundingClientRect();
       if (!r.width || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) return;
-      items.push({ key: i, x: r.left, y: r.top, w: r.width, h: r.height, prio: (p.lesser ? 0.3 : p.kind === "hnm" ? 2 : 1) + (p.exact ? 0.5 : 0) + (isTop(p) ? 3 : 0) + Math.min(0.4, (p.hp || 0) / 1e6) });
+      items.push({ key: i, x: r.left, y: r.top, w: r.width, h: r.height, prio: (p.lesser ? 0.3 : p.kind === "hnm" ? 2 : p.kind === "void" ? 0.8 : 1) + (p.exact ? 0.5 : 0) + (isTop(p) ? 3 : 0) + Math.min(0.4, (p.hp || 0) / 1e6) });
     });
     const shown = declutter(items, 2);
     for (const it of items) if (!shown.has(it.key)) cards[it.key].el.classList.add("no-name");
@@ -253,14 +256,16 @@ export function setupMonsters(ctx) {
     declutterTimer = setTimeout(api.declutter, 140);
   };
 
+  // "Tier 3 · called with a blue abyssite"
+  const vwTierKi = (p) => tr("vwTierKi", { n: p.tier, ki: abyssiteName(p.ki, L()) });
   function kpTip(p) {
     const z = byId.get(p.zone);
-    const where = [ctx.nameOf(z), p.grid].filter(Boolean).join(" · ");
-    if (p.kind === "hnm" || p.kind === "pop") {
+    const where = [ctx.nameOf(z), p.kind === "void" ? "" : p.grid].filter(Boolean).join(" · ");
+    if (isBig(p)) {
       const [fam, eco] = familyOf(p.sp);
       const lv = p.lv ? `Lv${p.lv[0]}${p.lv[1] !== p.lv[0] ? `-${p.lv[1]}` : ""}` : "";
       const facts = [lv, p.hp ? `HP ${Number(p.hp).toLocaleString()}` : "", p.window ? `⟳ ${span(p.window, L())}` : ""].filter(Boolean).join(" · ");
-      const spot = `<span class="tip-kind">${esc(tr(p.exact ? "spotExact" : "spotNear"))}</span>`;
+      const spot = `<span class="tip-kind">${esc(p.kind === "void" ? vwTierKi(p) : tr(p.exact ? "spotExact" : "spotNear"))}</span>`;
       return (api.picHtml(p.name) || `<span class="kp-tip-pic kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`) + `<b>${esc(p.name)}</b>`
         + `<span class="tip-kind">${esc(tr(kindKey(p)))} · ${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</span>`
         + (facts ? `<span class="tip-line">${esc(facts)}</span>` : "")
@@ -318,7 +323,8 @@ export function setupMonsters(ctx) {
     const row = rows.find((r) => r.zone === p.zone && r.name === p.name);
     const pic = picOf(p.name);
     const lv = p.lv ? `${p.lv[0]}${p.lv[1] !== p.lv[0] ? ` - ${p.lv[1]}` : ""}` : "";
-    const appears = [
+    const ladder = p.kind === "void" ? voidLadder(allPlaces, p.zone) : [];
+    const appears = p.kind === "void" ? voidLines(p, ladder, nm) : [
       ...(nm ? spawnLines(nm, d.items, L()) : []),
       ...(!nm?.t?.window && !nm?.t?.timer && p.window ? [`⟳ ${span(p.window, L())}`] : []),
       ...(nm?.how ? [nm.how] : []),
@@ -334,6 +340,15 @@ export function setupMonsters(ctx) {
       return `<span>${esc(itemWords(item))} ${arrow} <button type="button" class="link-btn nm-other" data-nm-zone="${zone}" data-nm-name="${esc(name)}">${esc(name)}</button>${oz && zone !== p.zone ? ` <small class="nm-in">${esc(ctx.nameOf(oz))}</small>` : ""}</span>`;
     }).join("");
     const lines = (list) => list.map((l) => `<span>${esc(l)}</span>`).join("");
+    // the area's Voidwalker ladder, tier by tier; each other NM opens its own card
+    const ladderHtml = [1, 2, 3, 4].map((t) => {
+      const at = ladder.filter((q) => q.tier === t);
+      if (!at.length) return "";
+      const names = at.map((q) => (q === p || q.name === p.name ? `<b>${esc(q.name)}</b>`
+        : `<button type="button" class="link-btn nm-vw" data-vw-name="${esc(q.name)}">${esc(q.name)}</button>`)
+        + (t === 4 ? ` <small class="nm-in">${esc(tr("vwEvery"))}</small>` : "")).join(", ");
+      return `<span><span class="vw-t vw-${esc(at[0].ki)}">${esc(tr("vwTier", { n: t }))}</span> ${names}</span>`;
+    }).join("");
     const page = ctx.pics?.nm?.[p.name];
     const links = studyLinks(p.name, ctx.pics?.pages?.[p.name] || (page?.[2] === "own" ? page[1] : null))
       .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.site)}<span aria-hidden="true"> ↗</span></a>`).join("");
@@ -341,29 +356,42 @@ export function setupMonsters(ctx) {
         ${pic ? `<img class="nm-pic${pic.cut ? " pic-cut" : ""}" src="${pic.src}" alt="">` : `<span class="nm-pic nm-pic-none kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`}
         <div class="nm-title">
           <h3 id="nmName">${esc(p.name)}</h3>
-          <p class="nm-tags"><b class="nm-tag nm-tag-${p.kind}${p.lesser ? " nm-tag-lesser" : ""}">${esc(tr(kindKey(p)))}</b>${nm?.k ? ` ${esc(nmKindName(nm.k, L()))}` : ""}</p>
+          <p class="nm-tags"><b class="nm-tag nm-tag-${p.kind}${p.lesser ? " nm-tag-lesser" : ""}">${esc(tr(kindKey(p)))}</b>${nm?.k && p.kind !== "void" ? ` ${esc(nmKindName(nm.k, L()))}` : ""}</p>
           <p class="nm-tags">${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</p>
           ${isTop(p) ? `<p class="nm-top">★ ${esc(tr("nmTop", { a: topWhere(p) }))}</p>` : ""}
         </div>
         <button type="button" class="nm-close" id="nmClose" aria-label="${esc(tr("nmClose"))}" title="${esc(tr("nmClose"))}">×</button>
       </header>
       <dl class="nm-facts">
-        ${fact("nmArea", `<button type="button" class="link-btn" id="nmGo">${esc(ctx.nameOf(z))}</button>${p.grid ? ` · ${esc(p.grid)}` : ""}<small>${esc(tr(p.exact ? "spotExact" : "spotNear"))}</small>`)}
+        ${fact("nmArea", `<button type="button" class="link-btn" id="nmGo">${esc(ctx.nameOf(z))}</button>${p.grid && p.kind !== "void" ? ` · ${esc(p.grid)}` : ""}<small>${esc(p.kind === "void" ? vwTierKi(p) : tr(p.exact ? "spotExact" : "spotNear"))}</small>`)}
         ${fact("nmLevel", esc(lv))}
         ${fact("nmHp", p.hp ? esc(Number(p.hp).toLocaleString()) : "")}
         ${fact("nmJobs", nm?.j?.length ? esc(nm.j.map((j) => j.toUpperCase()).join(" / ")) : "")}
         ${fact("nmAppears", appears.length ? lines(appears) : "")}
         ${fact("nmNeeds", chainRows(needs, "←"))}
         ${fact("nmGives", chainRows(gives, "→"))}
+        ${fact("vwLadder", ladderHtml ? `<span class="vw-ladder">${ladderHtml}</span>` : "")}
         ${fact("nmBehave", behave.length ? lines(behave) : "")}
         ${fact("nmDrops", drops.length ? `<span class="nm-drops">${lines(drops)}</span>` : "")}
       </dl>
       <div class="nm-actions">
         <button type="button" class="nm-btn" id="nmMap">${esc(tr("nmShowMap"))}</button>
-        <button type="button" class="nm-btn" id="nmLib">${esc(tr("nmInLibrary"))}</button>
+        ${p.kind === "void" ? "" : `<button type="button" class="nm-btn" id="nmLib">${esc(tr("nmInLibrary"))}</button>`}
       </div>
       <p class="nm-links"><span>${esc(tr("nmStudy"))}</span>${links}</p>
       <p class="nm-src">${esc(tr("nmSrc"))}</p>`;
+  }
+  // how a Voidwalker NM is found: its spots, the abyssite that calls it and where that comes from
+  function voidLines(p, ladder, nm) {
+    const ki = abyssiteName(p.ki, L());
+    const src = voidSource(ladder, p.tier);
+    const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+    return [
+      tr("vwHow", { n: nm?.vw?.[2] || p.spots || "?", ki }),
+      src ? tr("vwFrom", { ki: cap(ki), n: src.tier, prev: abyssiteName(src.ki, L()) }) : tr("vwBuy", { ki: cap(ki) }),
+      ...(p.tier >= 3 ? [tr("vwBreak")] : []),
+      tr("vwFade"),
+    ];
   }
   function openNm(p, el) {
     nmShown = p;
@@ -384,7 +412,14 @@ export function setupMonsters(ctx) {
           else openArea({ zone, kind: "hnm", name });
         });
       }
-      $("nmLib").addEventListener("click", () => {
+      for (const b of nmCard.querySelectorAll(".nm-vw")) {
+        // another rung of the area's Voidwalker ladder: its card, beside the area's mark
+        b.addEventListener("click", () => {
+          const other = allPlaces.find((q) => q.kind === "void" && q.zone === p.zone && q.name === b.dataset.vwName);
+          if (other) openNm(other, kpEls.find((k) => k.p.kind === "void" && k.p.zone === p.zone)?.el || el);
+        });
+      }
+      $("nmLib")?.addEventListener("click", () => {
         $("mobBox").open = true;
         $("mobQuery").value = p.name;
         setFocus(p.name);

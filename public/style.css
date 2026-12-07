@@ -902,3 +902,27 @@ body.lb-open .pt-tip { display: flex; }
 .kp-lesser .kp-name b { color: #e8c98f; }
 #map[data-zoom="far"] .kp-lesser { display: none; }
 .nm-tag-lesser { border-color: #d9b981; color: #e8c98f; }
+
+/* ---------- 1.17.0: Voidwalker NMs (each area's boss on the world map; the ladder on its card) ---------- */
+.kp-void, .kp-f-void { --k: #818cf8; }
+.kp.kp-card.kp-void { --sz: calc(var(--kp-s) * .8); z-index: 3; }
+.kp-void .kp-name { border-color: rgba(129, 140, 248, .75); }
+.kp-void .kp-name b { color: #c7d2fe; }
+#map[data-zoom="far"] .kp-void { display: none; }
+.nm-tag-void { border-color: #818cf8; color: #c7d2fe; }
+/* hollow violet diamonds: not to be taken for the teleports' filled blue ones */
+.pt-vw > * { fill: rgba(30, 27, 75, .55); stroke: #a5b4fc; stroke-width: 0.42; }
+.pt-vw:hover > *, .pt-vw.hot > * { fill: #818cf8; stroke: #fff; stroke-width: 0.3; }
+.pt-ico.pt-vw { background: rgba(30, 27, 75, .7); border-color: #a5b4fc; border-radius: 2px; transform: rotate(45deg) scale(.8); }
+.vw-ladder { display: grid; gap: 4px; }
+.vw-ladder .nm-vw { color: var(--accent); font-weight: 600; }
+.vw-t, .nm-facts dd .vw-t { display: inline-block; min-width: 4.6em; padding: 0 6px; border-radius: 999px; border: 1px solid var(--vw, #818cf8); color: var(--vw, #c7d2fe); font-size: 11px; font-weight: 700; text-align: center; }
+.vw-clear { --vw: #e5e7eb; }
+.vw-colorful { --vw: #f0abfc; }
+.vw-blue { --vw: #60a5fa; }
+.vw-orange { --vw: #fb923c; }
+.vw-brown { --vw: #c08457; }
+.vw-yellow { --vw: #facc15; }
+.vw-grey { --vw: #a8a29e; }
+.vw-purple { --vw: #c084fc; }
+.vw-black { --vw: #94a3b8; background: #0b0b0f; }

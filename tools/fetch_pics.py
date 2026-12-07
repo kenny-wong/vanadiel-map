@@ -213,7 +213,7 @@ def main():
     ap.add_argument("--wait", type=float, default=0.6, help="seconds between picture downloads")
     args = ap.parse_args()
     mobs = json.loads((GAME / "mobs.json").read_text(encoding="utf-8"))
-    names = sorted({k[3] for k in mobs.get("keys", []) if k[0] in ("hnm", "pop")})
+    names = sorted({k[3] for k in mobs.get("keys", []) if k[0] in ("hnm", "pop", "void")})
     print(f"{len(names)} big NMs")
 
     found = pages_of(names)

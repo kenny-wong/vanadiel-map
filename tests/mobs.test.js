@@ -246,3 +246,29 @@ test("a long-window NM that is not a big one is a lesser mark and never takes th
   assert.equal(top.has(200), false); // one big NM and a lesser one: no star needed
   assert.equal(top.has(9), false); // lesser NMs alone get none
 });
+
+test("Voidwalker NMs: the keys carry tier and abyssite, the ladder goes by tier, each abyssite comes from the rung below", async () => {
+  const { keyPlaces, voidLadder, voidSource, strongestByGroup, VOID_MAP_TIER, VOID_KI } = await import("../public/js/mobs.js");
+  const { abyssiteName } = await import("../public/js/i18n.js");
+  const places = keyPlaces({ keys: [
+    ["void", 101, "giant_crab", "Krabkatoa", 400, -50, "H-8", [85, 85], 39100, null, 0, [3, "blue", 20]],
+    ["void", 101, "crab", "Sunderclaw", 400, -50, "H-8", [80, 80], 4930, null, 0, [1, "clear", 20]],
+    ["void", 101, "pugil", "Quagmire Pugil", 400, -50, "H-8", [80, 80], 5200, null, 0, [1, "clear", 20]],
+    ["void", 101, "sea_monk", "Yacumama", 400, -50, "H-8", [82, 82], 13500, null, 0, [2, "colorful", 20]],
+    ["void", 101, "hydra", "Yilbegan", 400, -50, "H-8", [90, 92], 90000, null, 0, [4, "black", 20]],
+    ["void", 102, "dhalmel", "Dawon", 0, 0, "", [85, 85], 24700, null, 0, [3, "grey", 20]],
+    ["hnm", 101, "x", "Some HNM", 0, 0, "", [60, 60], 20000, [75600, 86400]],
+  ] });
+  assert.deepEqual([places[0].tier, places[0].ki, places[0].spots, places[0].lesser], [3, "blue", 20, undefined]);
+  const ladder = voidLadder(places, 101);
+  assert.deepEqual(ladder.map((p) => p.name), ["Quagmire Pugil", "Sunderclaw", "Yacumama", "Krabkatoa", "Yilbegan"]);
+  assert.equal(voidSource(ladder, 1), null); // the clear abyssite is bought
+  assert.deepEqual(voidSource(ladder, 3), { ki: "colorful", tier: 2 });
+  assert.deepEqual(voidSource(ladder, 4), { ki: "blue", tier: 3 });
+  assert.equal(VOID_MAP_TIER, 3);
+  // Yilbegan's 90,000 HP never takes the area's star from its HNM
+  assert.equal(strongestByGroup(places).has(101), false);
+  for (const ki of VOID_KI) assert.ok(abyssiteName(ki, "ja").endsWith("アビサイト"), `${ki}: no Japanese name`);
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  for (const ki of VOID_KI) assert.ok(css.includes(`.vw-${ki} {`), `.vw-${ki} missing from style.css`);
+});

@@ -1,8 +1,15 @@
 // Notorious monsters and quest / mission NPCs on an area's map: the words for their details, free of the DOM.
 // The data is game/points/<zone>.json (tools/extract_points.py); a place is [map, px, py, grid] on the 512 picture.
 
-// exits, teleports (game/mobs/<zone>.json "tp"), NMs, monster spawns ("m"), quest NPCs, mission NPCs
-export const POINT_KINDS = ["exit", "tp", "nm", "mob", "q", "m"];
+// exits, teleports (game/mobs/<zone>.json "tp"), NMs, the Voidwalker NMs' spots, monster spawns ("m"), quest NPCs,
+// mission NPCs
+export const POINT_KINDS = ["exit", "tp", "nm", "vw", "mob", "q", "m"];
+
+// The spots an area's Voidwalker NMs stand hidden at: all of them share the same ones (tools/voidwalker.py), so they
+// are drawn once, not once per NM. [[map, px, py, grid]]
+export function voidSpots(data) {
+  return (data?.nm || []).find((n) => n.vw && n.at?.length)?.at || [];
+}
 
 const NM_KINDS = {
   king: { en: "Land King", ja: "ランドキング" },
@@ -142,7 +149,13 @@ export function placesOn(data, map, on) {
   }
   if (on.nm) {
     (data.nm || []).forEach((nm, i) => {
+      if (nm.vw) return; // a Voidwalker NM: its spots are the area's Voidwalker spots
       for (const at of nm.at || []) if (at[0] === map) out.push({ kind: "nm", i, x: at[1], y: at[2], grid: at[3] });
+    });
+  }
+  if (on.vw) {
+    voidSpots(data).forEach((at, i) => {
+      if (at[0] === map) out.push({ kind: "vw", i, x: at[1], y: at[2], grid: at[3] });
     });
   }
   (data.npc || []).forEach((n, i) => {

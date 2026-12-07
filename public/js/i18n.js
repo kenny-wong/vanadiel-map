@@ -145,6 +145,7 @@ export const STRINGS = {
   },
   kp_hnm: { en: "HNMs and big NMs", ja: "HNM・大型NM" },
   kp_pop: { en: "Big pop NMs", ja: "大型のトリガーNM" },
+  kp_void: { en: "Voidwalker NMs", ja: "ヴォイドウォーカーNM" },
   kp_home: { en: "Home points", ja: "ホームポイント" },
   kp_guide: { en: "Survival guides", ja: "サバイバルガイド" },
   kp_crag: { en: "Teleport crags", ja: "テレポ先の岩" },
@@ -152,6 +153,30 @@ export const STRINGS = {
   kp_waypoint: { en: "Waypoints", ja: "ウェイポイント" },
   k_hnm: { en: "HNM / big NM", ja: "HNM・大型NM" },
   k_pop: { en: "Pop NM", ja: "トリガーNM" },
+  k_void: { en: "Voidwalker NM", ja: "ヴォイドウォーカーNM" },
+  kpTag_void: { en: "VW", ja: "VW" },
+  // Voidwalker: the ladder of abyssites (tools/voidwalker.py)
+  ptVw: { en: "Voidwalker spots", ja: "ヴォイドウォーカー候補地" },
+  vwTier: { en: "Tier {n}", ja: "第{n}段階" },
+  vwTierKi: { en: "Tier {n} · called with a {ki}", ja: "第{n}段階・{ki}で呼び出し" },
+  vwLadder: { en: "Voidwalker here", ja: "このエリアのヴォイドウォーカー" },
+  vwHow: {
+    en: "Hidden at one of this area's {n} Voidwalker spots, and moves to another after each kill. Use /heal in the area with a {ki}: it points the way, and the monster appears when you stand within 4 yalms of it.",
+    ja: "このエリアの{n}か所の候補地のどれかに隠れていて、倒されるたびに別の場所へ移ります。{ki}を持ってエリア内で/healすると方角を示し、4ヤルム以内に近づくと出現します。",
+  },
+  vwBuy: { en: "{ki}: 1,000 gil from Assai Nybaem in Ru'Lude Gardens.", ja: "{ki}：ル・ルデの庭の Assai Nybaem から1,000ギル。" },
+  vwFrom: {
+    en: "{ki}: kill a tier {n} Voidwalker NM with a {prev}; it turns into this 1 time in 10.",
+    ja: "{ki}：{prev}で呼んだ第{n}段階のNMを倒すと、10回に1回この色に変わります。",
+  },
+  vwBreak: { en: "Calling it uses up the abyssite.", ja: "呼び出すとアビサイトは砕けます。" },
+  vwFade: { en: "Fades after 2 hours, or when you go 25 yalms from it.", ja: "2時間経つか、25ヤルム以上離れると消えます。" },
+  vwEvery: { en: "in every Voidwalker area", ja: "すべての対象エリアに出現" },
+  vwSpot: { en: "Voidwalker spot ({i} of {n})", ja: "ヴォイドウォーカー候補地（{n}か所中{i}）" },
+  vwSpotNote: {
+    en: "This area's Voidwalker NMs stand hidden at these spots, one to a spot, and move after each kill.",
+    ja: "このエリアのヴォイドウォーカーNMはこれらの場所に1体ずつ隠れていて、倒されるたびに移動します。",
+  },
   kpTag_hnm: { en: "HNM", ja: "HNM" },
   kpSize: { en: "Monster picture size", ja: "モンスター画像の大きさ" },
   kpTag_pop: { en: "NM", ja: "NM" },
@@ -265,6 +290,20 @@ export const EXP_NAMES = {
   rov: { en: ["Rhapsodies of Vana'diel era", "Rhapsodies"], ja: ["ヴァナ・ディールの星唄", "星唄"] },
   tvr: { en: ["The Voracious Resurgence era", "Voracious"], ja: ["蝕世のエンブリオ", "エンブリオ"] },
 };
+
+// the Voidwalker abyssites (key items), by colour as tools/voidwalker.py names them
+const ABYSSITES = {
+  clear: { en: "clear abyssite", ja: "透明のアビサイト" },
+  colorful: { en: "colorful abyssite", ja: "虹色のアビサイト" },
+  blue: { en: "blue abyssite", ja: "青のアビサイト" },
+  orange: { en: "orange abyssite", ja: "橙のアビサイト" },
+  brown: { en: "brown abyssite", ja: "茶のアビサイト" },
+  yellow: { en: "yellow abyssite", ja: "黄のアビサイト" },
+  grey: { en: "grey abyssite", ja: "灰のアビサイト" },
+  purple: { en: "purple abyssite", ja: "紫のアビサイト" },
+  black: { en: "black abyssite", ja: "黒のアビサイト" },
+};
+export const abyssiteName = (ki, lang) => ABYSSITES[ki]?.[lang] || ABYSSITES[ki]?.en || `${ki} abyssite`;
 
 export const KIND_NAMES = {
   field: { en: "Field", ja: "フィールド" },

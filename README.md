@@ -61,6 +61,9 @@ area by the expansion that added it.
   star; a click pins a card with its level, HP, jobs, how it appears, behaviour and drops, and links to BG Wiki and
   FFXIclopedia; a picture of your own for an NM goes in `source/nm-pics/<NM name>.png` (git-ignored) and is
   used before the wiki's;
+  Voidwalker NMs (off to start): each of the 25 Voidwalker areas shows its boss (VW tag), whose card gives the
+  area's whole ladder, tier by tier, with the abyssite that calls each one and where that abyssite comes from;
+  "Voidwalker spots" on an area's map shows the spots where they hide;
   home points, survival guides, the Teleport crags, Cavernous Maws and waypoints (when zoomed in). In the areas whose
   drawing is fitted to the game's coordinates (most outdoor areas, plus Behemoth's Dominion and Valley of Sorrows)
   each stands at its exact spawn spot, a pin's tip on it; elsewhere it is placed inside its area or around its

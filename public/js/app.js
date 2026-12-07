@@ -6,8 +6,8 @@ import {
 } from "./catalog.js";
 import { GROUP_MODES, LAND_BY_KEY, groupColor, groupKey, groupOrder, groupZones, landOf, regionAnchors, regionColors, regionOrder } from "./groups.js";
 import { declutter, edgePointer, labelPriority } from "./labels.js";
-import { areaName, expName, kindName, otherName, pickLang, regionName, t } from "./i18n.js";
-import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines } from "./points.js";
+import { abyssiteName, areaName, expName, kindName, otherName, pickLang, regionName, t } from "./i18n.js";
+import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines, voidSpots } from "./points.js";
 import { buildGraph, exitsTowards, findRoute, throughAreas } from "./routes.js";
 import { linkPath, routeChain, smoothPath } from "./curves.js";
 import { applyRoads, bestPair, gateLinks, pairMid } from "./gates.js";
@@ -34,7 +34,7 @@ const state = {
   panelW: PANEL_WIDTH, // the side panel's width on wide screens, dragged by its right edge
   infoW: INFO_WIDTH, // the info card's width on wide screens, dragged by its left edge
   collapsed: {}, // list groups folded away, per grouping: { land: ["quon", ...] }
-  pts: { exit: true, tp: true, nm: true, mob: true, q: true, m: true }, // marks shown on the area maps (POINT_KINDS)
+  pts: { exit: true, tp: true, nm: true, vw: false, mob: true, q: true, m: true }, // marks shown on the area maps (POINT_KINDS)
   route: null, // { from, to, steps } (routes.js findRoute), drawn on the world map
   cameFrom: null, // the area selected before this one: its exit back is marked as where you arrive
   picking: false, // the next area clicked on the map is the route's destination
@@ -1184,7 +1184,7 @@ async function main() {
       exits: exitsData?.[id] || [], mobs: m?.m || [], tp: m?.tp || [], zone: id,
     }));
   }
-  const ptKey = (kind) => (["nm", "exit", "mob", "tp"].includes(kind) ? kind : "npc");
+  const ptKey = (kind) => (["nm", "vw", "exit", "mob", "tp"].includes(kind) ? kind : "npc");
   // marks for one floor; their size is set in screen pixels through --u (picture units per screen pixel)
   function drawPoints(svg, d, map) {
     if (!svg) return;
@@ -1203,7 +1203,8 @@ async function main() {
       const shape = p.kind === "nm" ? '<path d="M0 -1.15L1.15 0 0 1.15-1.15 0Z"/>'
         : p.kind === "exit" ? '<rect x="-0.95" y="-0.95" width="1.9" height="1.9" rx="0.45"/>'
           : p.kind === "mob" ? '<circle r="0.55"/>'
-            : p.kind === "tp" ? '<path d="M0 -1.25L1.05 0 0 1.25-1.05 0Z"/>' : '<circle r="1"/>';
+            : p.kind === "tp" ? '<path d="M0 -1.25L1.05 0 0 1.25-1.05 0Z"/>'
+              : p.kind === "vw" ? '<path d="M0 -1.2L.8 -.25 0 1.2-.8 -.25Z"/>' : '<circle r="1"/>';
       const onRoute = p.kind === "exit" && isRouteExit(p.to) ? " route-exit" : "";
       const arrive = p.kind === "exit" && isCameFrom(p.to);
       return `<g class="pt ${cls}${onRoute}${arrive ? " came-from" : ""}" data-pk="${ptKey(p.kind)}" data-pi="${p.i}"${p.to != null ? ` data-to="${p.to}"` : ""}${p.n ? ` data-n="${p.n}"` : ""} transform="translate(${p.x} ${p.y})">${arrive ? '<circle class="arrive-ring" r="1"/>' : ""}${shape}</g>`;
@@ -1260,7 +1261,7 @@ async function main() {
     const d = infoCard?.data;
     if (!p || !d || infoCard.z.id == null) return;
     let pk, i, at;
-    if (p.kind === "hnm" || p.kind === "pop") {
+    if (p.kind === "hnm" || p.kind === "pop" || p.kind === "void") {
       pk = "nm";
       i = d.nm.findIndex((n) => n.n === p.name);
       at = d.nm[i]?.at?.[0];
@@ -1270,14 +1271,15 @@ async function main() {
       at = d.tp[i] && d.tp[i][2] != null ? [d.tp[i][2]] : null;
     }
     if (i < 0 || !at) return;
-    if (!state.pts[pk]) {
-      state.pts = { ...state.pts, [pk]: true };
+    const shownAs = d.nm[i]?.vw && pk === "nm" ? "vw" : pk; // a Voidwalker NM: the area's Voidwalker spots
+    if (!state.pts[shownAs]) {
+      state.pts = { ...state.pts, [shownAs]: true };
       renderPointsUi();
     }
     card0SetFloor(at[0]);
     $("miniMap")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     setTimeout(() => {
-      const g = $("miniPts")?.querySelector(`.pt[data-pk="${pk}"][data-pi="${i}"]`);
+      const g = $("miniPts")?.querySelector(shownAs === "vw" ? '.pt[data-pk="vw"]' : `.pt[data-pk="${pk}"][data-pi="${i}"]`);
       if (!g) return;
       if (hotPt) markHot(hotPt.pk, hotPt.i, false);
       hotPt = { pk, i };
@@ -1304,10 +1306,10 @@ async function main() {
   function renderPointsUi() {
     const d = infoCard.data;
     const counts = {
-      exit: d.exits.length, tp: d.tp.filter((t) => t[2] != null).length, nm: d.nm.length,
+      exit: d.exits.length, tp: d.tp.filter((t) => t[2] != null).length, nm: d.nm.length, vw: voidSpots(d).length,
       mob: d.mobs.filter((m) => m.p?.length).length, q: d.npc.filter((n) => n.q).length, m: d.npc.filter((n) => n.m).length,
     };
-    const label = { exit: "ptExit", tp: "ptTp", nm: "ptNm", mob: "ptMob", q: "ptQuest", m: "ptMission" };
+    const label = { exit: "ptExit", tp: "ptTp", nm: "ptNm", vw: "ptVw", mob: "ptMob", q: "ptQuest", m: "ptMission" };
     const box = $("ptFilters");
     box.innerHTML = `<span class="pt-show">${esc(tr("ptShow"))}</span>` + POINT_KINDS.filter((k) => counts[k]).map((k) =>
       `<button type="button" class="pt-f" data-pf="${k}" aria-pressed="${state.pts[k]}"><span class="pt-ico pt-${k}"></span>${esc(tr(label[k]))} <span class="count">${counts[k]}</span></button>`).join("");
@@ -1318,7 +1320,7 @@ async function main() {
       const meta = kind === "nm"
         ? `${p.lv ? `Lv${p.lv[0]}${p.lv[1] !== p.lv[0] ? `-${p.lv[1]}` : ""} · ` : ""}${at ? at[3] || "" : tr("noSpot")}${p.at?.length > 1 ? ` ×${p.at.length}` : ""}`
         : `${at ? at[3] || "" : tr("noSpot")}`;
-      return `<li data-pk="${ptKey(kind)}" data-pi="${i}" tabindex="0"${at ? "" : ' class="no-spot"'}><span class="pt-ico pt-${kind === "nm" ? "nm" : kind}"></span><span class="nm">${esc(p.n)}</span><span class="meta">${esc(meta + floorNote)}</span></li>`;
+      return `<li data-pk="${ptKey(kind)}" data-pi="${i}" tabindex="0"${at ? "" : ' class="no-spot"'}><span class="pt-ico pt-${kind === "nm" ? (p.vw ? "vw" : "nm") : kind}"></span><span class="nm">${esc(p.n)}</span><span class="meta">${esc(meta + floorNote)}</span></li>`;
     };
     const list = (kind, title, items) => (items.length
       ? `<details class="pt-list"><summary>${esc(tr(title, { n: items.length }))}</summary><ul>${items.map(([p, i]) => row(kind, p, i)).join("")}</ul></details>` : "");
@@ -1354,17 +1356,25 @@ async function main() {
         + (isCameFrom(e[0]) && to ? `<span class="tip-line arrive-line">${esc(tr("arrivedHere", { a: nameOf(to) }))}</span>` : "")
         + `<span class="tip-kind">${esc(e[4] || "")}</span><span class="tip-kind">${esc(tr("exitClick"))}</span>`;
     }
+    if (pk === "vw") {
+      const spots = voidSpots(d);
+      const nms = d.nm.filter((n) => n.vw).sort((a, b) => a.vw[0] - b.vw[0] || a.n.localeCompare(b.n));
+      return `<b>${esc(tr("vwSpot", { i: i + 1, n: spots.length }))}</b><span class="tip-kind">${esc(spots[i]?.[3] || "")}</span>`
+        + `<span class="tip-line">${esc(tr("vwSpotNote"))}</span>`
+        + nms.map((n) => `<span class="tip-line"><span class="vw-t vw-${esc(n.vw[1])}">${esc(tr("vwTier", { n: n.vw[0] }))}</span> ${esc(n.n)}</span>`).join("");
+    }
     if (pk === "nm") {
       const nm = d.nm[i];
       const lv = nm.lv ? `Lv${nm.lv[0]}${nm.lv[1] !== nm.lv[0] ? `-${nm.lv[1]}` : ""}` : "";
       const facts = [nm.sp ? nm.sp.replace(/_/g, " ") : "", nm.j ? nm.j.map((j) => j.toUpperCase()).join("/") : "", nm.hp ? `HP ${nm.hp}` : ""].filter(Boolean);
-      const where = (nm.at || []).map((a) => a[3]).filter(Boolean);
+      const where = nm.vw ? [] : (nm.at || []).map((a) => a[3]).filter(Boolean);
       return (lib.ok ? lib.picHtml(nm.n) : "") + `<b>${esc(nm.n)}</b><span class="tip-exp pt-k"><span class="pt-ico pt-nm"></span>${esc([nmKindName(nm.k, lang), lv].filter(Boolean).join(" · "))}</span>`
         + (facts.length ? `<span class="tip-kind">${esc(facts.join(" · "))}</span>` : "")
         + spawnLines(nm, d.items, lang).map((l) => `<span class="tip-line">${esc(l)}</span>`).join("")
         + (nm.how ? `<span class="tip-line tip-how">${esc(nm.how)}</span>` : "")
         + (nm.d?.length ? `<span class="tip-h">${esc(tr("drops"))}</span>${capList(nm.d.map((x) => dropText(x, d.items, lang)), 6, lang).map((l) => `<span class="tip-line">${esc(l)}</span>`).join("")}` : "")
-        + (where.length ? `<span class="tip-kind">${esc([...new Set(where)].join(", "))}</span>` : "");
+        + (where.length ? `<span class="tip-kind">${esc([...new Set(where)].join(", "))}</span>` : "")
+        + (nm.vw ? `<span class="tip-kind">${esc(tr("vwTierKi", { n: nm.vw[0], ki: abyssiteName(nm.vw[1], lang) }))}</span><span class="tip-line">${esc(tr("vwSpotNote"))}</span>` : "");
     }
     const n = d.npc[i];
     const qs = (n.q || []).map((id) => d.quests[id]).filter(Boolean).map((q) => `${q.t} · ${logName(q.log, lang)}`);
@@ -1396,6 +1406,10 @@ async function main() {
   const dataFor = (el) => (el.closest("#lightbox") ? lb.data : infoCard?.data);
   function markHot(pk, i, on) {
     for (const g of document.querySelectorAll(`.pts .pt[data-pk="${pk}"][data-pi="${i}"]`)) g.classList.toggle("hot", on);
+    // a Voidwalker NM can be at any of the area's Voidwalker spots: they all light up
+    if (pk === "nm" && (infoCard?.data?.nm?.[i]?.vw || lb.data?.nm?.[i]?.vw)) {
+      for (const g of document.querySelectorAll('.pts .pt[data-pk="vw"]')) g.classList.toggle("hot", on);
+    }
   }
   let hotPt = null;
   function pointAt(el, x, y) {

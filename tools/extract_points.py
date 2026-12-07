@@ -14,6 +14,7 @@ Each place is [map, px, py, grid] on the 512 x 512 picture (maps.json says how b
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -35,9 +36,10 @@ def pretty(key):
     return " ".join(w if (w in small and i) else w[:1].upper() + w[1:] for i, w in enumerate(words) if w)
 
 
-def load_nms():
+def load_nms(server=None):
     """The World monitor's NM list (the whole nm_data.json document) with the atlas's own corrections applied
-    (tools/nm-fixes.json: an NM the monitor mislabels, found by zone and name)."""
+    (tools/nm-fixes.json: an NM the monitor mislabels, found by zone and name), and the Voidwalker NMs' tiers and
+    spots from the server's scripts (tools/voidwalker.py)."""
     doc = json.loads((MONITOR / "world_monitor" / "nm_data.json").read_text(encoding="utf-8"))
     fixes_file = ROOT / "tools" / "nm-fixes.json"
     fixes = json.loads(fixes_file.read_text(encoding="utf-8")).get("fixes", []) if fixes_file.exists() else []
@@ -47,6 +49,8 @@ def load_nms():
             print(f"nm-fixes.json: no NM {fix['name']!r} in zone {fix['zone']} (the monitor's list changed?)")
         for n in hit:
             n.update(fix["set"])
+    import voidwalker  # noqa: E402  (tools/, beside this file)
+    voidwalker.add_to(doc.get("nms") or [], server or os.environ.get("XIFO_SERVER") or str(ROOT.parent / "xifo-server"))
     return doc
 
 
@@ -163,6 +167,7 @@ def main():
                 "n": nm["name"], "k": nm.get("kind"), "lv": nm.get("lvl"), "sp": nm.get("species"),
                 "j": nm.get("jobs"), "hp": nm.get("hp"), "cond": nm.get("cond") or None, "how": how_text(nm),
                 "t": t or None, "d": drops or None, "at": where["nm"].get(i),
+                "vw": nm.get("vw"),   # a Voidwalker NM: [tier, abyssite colour, spots]; "at" = every spot
             }.items() if v})
         npcs = []
         qs, ms = {}, {}

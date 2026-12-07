@@ -57,3 +57,15 @@ test("placesOn gives the marks of one floor for the kinds switched on", () => {
   assert.deepEqual(pointKinds({ q: [], m: ["y"] }, false), ["m"]);
   assert.deepEqual(placesOn(null, 0, on), []);
 });
+
+test("an area's Voidwalker spots are drawn once as their own kind, not once per Voidwalker NM", async () => {
+  const { voidSpots, POINT_KINDS } = await import("../public/js/points.js");
+  const spots = [[0, 10, 10, "A-1"], [0, 20, 20, "B-2"], [1, 5, 5, "A-1"]];
+  const data = { nm: [{ n: "HNM", at: [[0, 1, 1, "A-1"]] }, { n: "VW1", vw: [1, "clear", 3], at: spots }, { n: "VW2", vw: [3, "blue", 3], at: spots }] };
+  assert.ok(POINT_KINDS.includes("vw"));
+  assert.deepEqual(voidSpots(data), spots);
+  assert.deepEqual(placesOn(data, 0, { nm: true }).map((p) => `${p.kind}:${p.i}`), ["nm:0"]);
+  assert.deepEqual(placesOn(data, 0, { nm: true, vw: true }).map((p) => `${p.kind}:${p.i}`), ["nm:0", "vw:0", "vw:1"]);
+  assert.deepEqual(placesOn(data, 1, { vw: true }).map((p) => `${p.kind}:${p.i}`), ["vw:2"]);
+  assert.deepEqual(voidSpots({ nm: [{ n: "x" }] }), []);
+});

@@ -47,7 +47,7 @@ export function iconOf(family, eco) {
 }
 
 // Key places on the world map (the layers that switch them on and off), in the order the switches list them.
-export const KEY_KINDS = ["hnm", "pop", "home", "guide", "crag", "maw", "waypoint"];
+export const KEY_KINDS = ["hnm", "pop", "void", "home", "guide", "crag", "maw", "waypoint"];
 
 // game/mobs.json -> rows with their area and family: [{ zone, i, name, lo, hi, sp, fam, eco, flags, n, respawn }].
 export function expandMobs(raw) {
@@ -376,5 +376,24 @@ export function studyLinks(name, page) {
 export function keyPlaces(raw) {
   return (raw?.keys || []).map((k) => (k[0] === "tp"
     ? { kind: k[2], zone: k[1], name: k[3], x: k[4], z: k[5], grid: k[6] || "" }
-    : { kind: k[0], zone: k[1], sp: k[2], name: k[3], x: k[4], z: k[5], grid: k[6] || "", lv: k[7], hp: k[8], window: k[9], ...(k[10] ? { lesser: true } : {}) }));
+    : { kind: k[0], zone: k[1], sp: k[2], name: k[3], x: k[4], z: k[5], grid: k[6] || "", lv: k[7], hp: k[8], window: k[9], ...(k[10] ? { lesser: true } : {}),
+      ...(k[11] ? { tier: k[11][0], ki: k[11][1], spots: k[11][2] } : {}) }));
+}
+
+// The Voidwalker NMs: called with an abyssite at one of an area's hidden spots (tools/voidwalker.py). Tier 1 with the
+// clear abyssite (bought), 2 with the colourful, 3 (the area's own boss) with the path's colour, 4 (Yilbegan, in
+// every Voidwalker area) with the black; each kill turns the abyssite into the next 1 time in 10.
+// The world map shows each area's boss (tier 3); its card lists the area's whole ladder.
+export const VOID_MAP_TIER = 3;
+export const VOID_KI = ["clear", "colorful", "blue", "orange", "brown", "yellow", "grey", "purple", "black"];
+// the area's Voidwalker NMs, by tier then name
+export function voidLadder(places, zone) {
+  return places.filter((p) => p.kind === "void" && p.zone === zone)
+    .sort((a, b) => (a.tier || 0) - (b.tier || 0) || a.name.localeCompare(b.name));
+}
+// the abyssite that turns into this one, and the tier of the kill that turns it (null for the clear one, bought)
+export function voidSource(ladder, tier) {
+  if (tier <= 1) return null;
+  const prev = ladder.find((p) => p.tier === tier - 1);
+  return prev ? { ki: prev.ki, tier: tier - 1 } : null;
 }

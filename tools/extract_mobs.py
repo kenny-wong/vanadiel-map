@@ -82,6 +82,17 @@ def is_long_window_nm(nm):
     return lo >= 64800
 
 
+def key_spawn(nm):
+    """The spawn a key place stands at: its first, or for a Voidwalker NM (one of many spots) the spot nearest the
+    middle of them all, so its mark sits in the part of the area it roams."""
+    spawns = nm.get("spawn") or []
+    if not nm.get("vw") or len(spawns) < 2:
+        return spawns[:1]
+    mx = sum(s["at"][0] for s in spawns) / len(spawns)
+    mz = sum(s["at"][1] for s in spawns) / len(spawns)
+    return [min(spawns, key=lambda s: (s["at"][0] - mx) ** 2 + (s["at"][1] - mz) ** 2)]
+
+
 def pop_chain(nms, wanted):
     """Which NM's drops pop which: {"zone:name": [needs, gives]}, needs = [[item, NM that drops it, its zone]] for
     the items this NM is popped with, gives = [[item, NM it pops, its zone]] for this NM's drops. Only NMs out in the
@@ -290,7 +301,7 @@ def main():
     folders = zone_folders(server)
     crag_at = crags(server)
     species = species_info(mobdb.load_merged(server, ["ecosystems.yaml"]))
-    nmdata = xp.load_nms()   # the World monitor's NM list, with tools/nm-fixes.json applied
+    nmdata = xp.load_nms(server)   # the World monitor's NM list, with tools/nm-fixes.json and the Voidwalker tiers
     big = {}
     for nm in nmdata.get("nms") or []:
         if nm["zone"] not in wanted:
@@ -299,6 +310,8 @@ def main():
             big.setdefault(nm["zone"], []).append(nm)
         elif is_long_window_nm(nm):
             big.setdefault(nm["zone"], []).append({**nm, "lesser": True})
+        elif nm.get("kind") == "voidwalker" and nm.get("vw"):
+            big.setdefault(nm["zone"], []).append(nm)
 
     (OUT / "mobs").mkdir(parents=True, exist_ok=True)
     for old in (OUT / "mobs").glob("*.json"):
@@ -374,7 +387,7 @@ def main():
             spots.append({"pts": [(at[0], at[2])], "y": at[1]})
             owners.append(("tp", ti, None))
         for hi_, nm in enumerate(hnms):
-            for sp_ in (nm.get("spawn") or [])[:1]:
+            for sp_ in key_spawn(nm):
                 pts = [tuple(p) for p in (sp_.get("area") or [sp_["at"]])]
                 spots.append({"pts": pts, "y": sp_.get("y")})
                 owners.append(("hnm", hi_, None))
@@ -408,7 +421,7 @@ def main():
             zfile_tp.append([kind, name] + (list(p) if p else [None, None, None, ""]))
             keys_out.append(["tp", zid, kind, name, round(at[0]), round(at[2]), (p[3] if p else "")])
         for hi_, nm in enumerate(hnms):
-            sp0 = (nm.get("spawn") or [None])[0]
+            sp0 = (key_spawn(nm) or [None])[0]
             if sp0:
                 pts = sp0.get("area") or [sp0["at"]]
                 cx, cz = sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)
@@ -420,9 +433,12 @@ def main():
             used_species.add(sp)
             # called at a ??? / NPC, or in an instanced area (Abyssea): a pop NM, not one that roams on a timer
             kind = "pop" if nm.get("kind") == "forcepop" or area_kind.get(zid) in ("instance", "battlefield") else "hnm"
+            if nm.get("vw"):
+                kind = "void"   # a Voidwalker NM: called with an abyssite, at one of the area's spots
             keys_out.append([kind, zid, sp, nm["name"], None if cx is None else round(cx), None if cz is None else round(cz),
                              (p[3] if p else ""), nm.get("lvl"), nm.get("hp"), t.get("timer") or t.get("window")]
-                            + ([1] if nm.get("lesser") else []))   # 1 = a lesser mark (a long window, not a big NM)
+                            + ([1 if nm.get("lesser") else 0, nm["vw"]] if nm.get("vw")    # [tier, abyssite colour, spots]
+                               else [1] if nm.get("lesser") else []))   # 1 = a lesser mark (a long window, not a big NM)
 
         # the area's extent in game units (from where its monsters and NPCs stand), to place key places inside its
         # outline on the world map
