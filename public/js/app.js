@@ -1,13 +1,16 @@
 import { MapViewer } from "./viewer.js";
-import { centreOn, fitView, formatHash, parseHash, screenToWorld, viewForBox } from "./view.js";
+import { centreOn, fitView, formatHash, parseHash, screenToWorld, viewForBox, worldToScreen, zoomBand } from "./view.js";
 import {
-  EXPANSIONS, EXP_BY_KEY, EXP_KEYS, bbox, countByExpansion, filterZones, groupByExpansion,
+  EXPANSIONS, EXP_BY_KEY, EXP_KEYS, bbox, countByExpansion, filterZones,
   ringsToPath, timelineIndex, upTo,
 } from "./catalog.js";
-import { areaName, expName, kindName, pickLang, regionName, t } from "./i18n.js";
+import { GROUP_MODES, LAND_BY_KEY, groupColor, groupKey, groupOrder, groupZones, landOf, regionAnchors, regionColors, regionOrder } from "./groups.js";
+import { declutter, edgePointer, labelPriority } from "./labels.js";
+import { areaName, expName, kindName, otherName, pickLang, regionName, t } from "./i18n.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const SETTINGS_KEY = "vanadiel-map:settings:v1";
+const NAME_MODES = ["off", "main", "both"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -16,8 +19,12 @@ const state = {
   exps: new Set(EXP_KEYS),
   newOnly: false,
   selected: null,
+  hover: null, // area pointed at in the list, search or info card
   query: "",
   lang: "en",
+  group: "exp", // colour and group by: exp, land, region, kind
+  names: "main", // names on the map: off, main (page language), both
+  links: true,
 };
 
 function loadSettings() {
@@ -37,6 +44,9 @@ function saveSettings() {
     other: $("showOther").checked,
     panel: $("panelToggle").getAttribute("aria-expanded") === "true",
     lang: state.lang,
+    group: state.group,
+    names: state.names,
+    links: state.links,
   };
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
@@ -79,6 +89,7 @@ async function main() {
   const viewer = new MapViewer(mapEl, info, {
     onView: () => {
       drawMinimap();
+      scheduleOverlay();
       clearTimeout(hashTimer);
       hashTimer = setTimeout(writeHash, 300);
     },
@@ -112,6 +123,201 @@ async function main() {
     els.set(z.id, list);
   }
   viewer.markers.append(frag);
+
+  // ---- colours by group (expansion colours come from the stylesheet; other groups are set here) ----
+  const regionPalette = regionColors(regionOrder(zones));
+  const colorOf = (z) => groupColor(state.group, groupKey(z, state.group), regionPalette);
+  const groupName = (key) => {
+    if (state.group === "land") return LAND_BY_KEY[key]?.[L()] || key;
+    if (state.group === "region") return key === "none" ? tr("noRegion") : regionName(key, names, L());
+    if (state.group === "kind") return kindName(key, L());
+    return expName(key, L());
+  };
+  // generated HTML carries data-gc="<colour>"; the CSP forbids style attributes, so the colour is set here
+  const paint = (root) => {
+    for (const el of root.querySelectorAll("[data-gc]")) el.style.setProperty("--c", el.dataset.gc);
+  };
+  function applyColors() {
+    for (const z of zones) {
+      for (const el of els.get(z.id)) {
+        if (state.group === "exp") el.style.removeProperty("--c");
+        else el.style.setProperty("--c", colorOf(z));
+      }
+    }
+  }
+
+  // ---- connections: one line per zone line between two areas ----
+  const linkG = document.createElementNS(SVGNS, "g");
+  linkG.setAttribute("class", "links");
+  const links = [];
+  const neighbours = new Map(zones.map((z) => [z.id, []]));
+  for (const [a, b] of data.links || []) {
+    const za = byId.get(a), zb = byId.get(b);
+    if (!za?.at || !zb?.at) continue;
+    const ln = document.createElementNS(SVGNS, "line");
+    ln.setAttribute("x1", za.at[0]);
+    ln.setAttribute("y1", za.at[1]);
+    ln.setAttribute("x2", zb.at[0]);
+    ln.setAttribute("y2", zb.at[1]);
+    ln.setAttribute("class", "link");
+    linkG.append(ln);
+    links.push({ a: za, b: zb, el: ln });
+    neighbours.get(a).push(zb);
+    neighbours.get(b).push(za);
+  }
+  viewer.svg.append(linkG); // above the coloured areas, below the markers
+
+  // ---- names on the map: one per placed area, one per region with drawn areas ----
+  const labels = []; // { key, el, kind, drawn, at, zone?, region?, offset, w, h }
+  const lfrag = document.createDocumentFragment();
+  for (const z of zones) {
+    if (!z.at) continue;
+    const el = document.createElement("span");
+    el.className = `lbl${z.shape ? " on-shape" : ""}`;
+    el.style.left = `${z.at[0]}px`;
+    el.style.top = `${z.at[1]}px`;
+    lfrag.append(el);
+    labels.push({ key: `z${z.id}`, el, kind: z.kind, drawn: !!z.shape, at: z.at, zone: z, below: !z.shape });
+  }
+  for (const [region, at] of regionAnchors(zones)) {
+    const el = document.createElement("span");
+    el.className = "lbl region";
+    el.style.left = `${at[0]}px`;
+    el.style.top = `${at[1]}px`;
+    lfrag.append(el);
+    labels.push({ key: `r${region}`, el, kind: "region", drawn: false, at, region, below: false });
+  }
+  viewer.labels.append(lfrag);
+  const regionZones = new Map();
+  for (const z of zones) if (z.region) (regionZones.get(z.region) || regionZones.set(z.region, []).get(z.region)).push(z);
+
+  // label text in the page language (and the other one under it in "both"), then measure each once
+  function renderLabelTexts() {
+    mapEl.classList.toggle("hide-names", state.names === "off");
+    if (state.names === "off") return;
+    for (const lb of labels) {
+      if (lb.zone) {
+        const sub = state.names === "both" ? otherName(lb.zone, names, L()) : "";
+        lb.el.innerHTML = `<b>${esc(nameOf(lb.zone))}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`;
+      } else {
+        lb.el.textContent = regionName(lb.region, names, L());
+      }
+    }
+    for (const lb of labels) {
+      lb.w = lb.el.offsetWidth;
+      lb.h = lb.el.offsetHeight;
+    }
+    updateLabels();
+  }
+
+  // Is an area's marker or shape on the map right now (filters, layer switches, zoom)?
+  const layerOn = (z) => z.shape || $({ city: "showCities", dungeon: "showDungeons", other: "showOther" }[markerGroup(z)]).checked;
+  const isShown = (z, band) => state.exps.has(z.exp) && layerOn(z)
+    && (band !== "far" || z.kind === "city" || !!z.shape || z.id === state.selected || z.id === state.hover?.id);
+
+  function updateLabels() {
+    if (state.names === "off") return;
+    const v = viewer.view, scr = viewer.screen, band = zoomBand(v.s);
+    const items = [];
+    for (const lb of labels) {
+      let prio;
+      if (lb.zone) {
+        if (!isShown(lb.zone, band)) continue;
+        prio = lb.zone.id === state.selected || lb.zone.id === state.hover?.id ? 99 : labelPriority(lb.kind, lb.drawn, band);
+      } else {
+        if (!regionZones.get(lb.region)?.some((z) => state.exps.has(z.exp))) continue;
+        prio = labelPriority("region", false, band);
+      }
+      if (!prio) continue;
+      const p = worldToScreen(v, lb.at[0], lb.at[1]);
+      const x = p.x - lb.w / 2, y = lb.below ? p.y + 8 : p.y - lb.h / 2;
+      if (x > scr.w || y > scr.h || x + lb.w < 0 || y + lb.h < 0) continue;
+      items.push({ key: lb.key, x, y, w: lb.w, h: lb.h, prio });
+    }
+    const shown = declutter(items);
+    for (const lb of labels) lb.el.classList.toggle("show", shown.has(lb.key));
+  }
+
+  // lines show when both ends are on the map; those of the selected or pointed-at area stand out
+  function updateLinks() {
+    mapEl.classList.toggle("hide-links", !state.links);
+    if (!state.links) return;
+    const band = zoomBand(viewer.view.s);
+    const hot = new Set([state.selected, state.hover?.id].filter((id) => id != null));
+    mapEl.classList.toggle("links-hot", hot.size > 0);
+    for (const l of links) {
+      l.el.classList.toggle("off", !(isShown(l.a, band) && isShown(l.b, band)));
+      l.el.classList.toggle("hot", hot.has(l.a.id) || hot.has(l.b.id));
+    }
+  }
+
+  // names, lines and the hover pointer follow the view, at most once a frame
+  let overlayRaf = 0, lastBand = null;
+  function scheduleOverlay() {
+    if (overlayRaf) return;
+    overlayRaf = requestAnimationFrame(() => {
+      overlayRaf = 0;
+      const band = zoomBand(viewer.view.s);
+      if (band !== lastBand) {
+        lastBand = band;
+        updateLinks();
+      }
+      updateLabels();
+      placePointer();
+    });
+  }
+
+  // ---- pointing at an area from the list, search or info card: highlight it, ring it, arrow if off screen ----
+  const locator = document.createElement("div");
+  locator.className = "locator";
+  locator.hidden = true;
+  viewer.markers.append(locator);
+  function setHover(z) {
+    if (state.hover === z) return;
+    if (state.hover) for (const el of els.get(state.hover.id)) el.classList.remove("hl");
+    state.hover = z;
+    if (z) {
+      for (const el of els.get(z.id)) el.classList.add("hl");
+      if (z.at) {
+        locator.style.left = `${z.at[0]}px`;
+        locator.style.top = `${z.at[1]}px`;
+        locator.style.setProperty("--c", colorOf(z));
+      }
+    }
+    locator.hidden = !z?.at;
+    $("pointerName").textContent = z ? nameOf(z) : "";
+    updateLinks();
+    updateLabels();
+    placePointer();
+    drawMinimap();
+  }
+  function placePointer() {
+    const z = state.hover, ptr = $("pointer");
+    if (!z?.at) {
+      ptr.hidden = true;
+      return;
+    }
+    const p = worldToScreen(viewer.view, z.at[0], z.at[1]);
+    const edge = edgePointer(p.x, p.y, viewer.screen.w, viewer.screen.h, { left: panelEdge() });
+    ptr.hidden = !edge;
+    if (!edge) return;
+    ptr.style.transform = `translate(${edge.x}px, ${edge.y}px)`;
+    ptr.querySelector(".pointer-arrow").style.transform = `translate(-50%, -50%) rotate(${edge.angle}deg)`;
+    ptr.classList.toggle("flip", edge.x > viewer.screen.w / 2);
+  }
+  const hoverTarget = (ev) => {
+    const g = ev.target.closest?.("[data-goto]");
+    return g && !mapEl.contains(g) ? byId.get(Number(g.dataset.goto)) : null;
+  };
+  document.addEventListener("pointerover", (ev) => {
+    if (ev.pointerType === "touch") return;
+    const z = hoverTarget(ev);
+    if (z || state.hover) setHover(z);
+  });
+  document.addEventListener("focusin", (ev) => {
+    const z = hoverTarget(ev);
+    if (z || state.hover) setHover(z);
+  });
 
   // An expansion's logo from the client, else its name as text.
   const logo = (key, cls = "logo") => (logos.has(`${key}-${L()}`)
@@ -159,6 +365,7 @@ async function main() {
     }
     for (const z of zones) for (const el of els.get(z.id)) if (el.tagName === "BUTTON") el.setAttribute("aria-label", z.name);
     renderChips();
+    renderLabelTexts();
     applyFilters();
     if (state.selected != null) renderInfo(byId.get(state.selected));
     if (lb.zone) openLightbox(lb.zone, lb.idx);
@@ -192,6 +399,9 @@ async function main() {
       }
     }
     renderList();
+    renderLegend();
+    updateLinks();
+    updateLabels();
     drawMinimap();
     writeHash();
   }
@@ -217,9 +427,63 @@ async function main() {
   for (const [id, cls] of Object.entries(layerToggles)) {
     $(id).addEventListener("change", (ev) => {
       mapEl.classList.toggle(cls, !ev.target.checked);
+      updateLinks();
+      updateLabels();
       saveSettings();
     });
   }
+  $("showLinks").addEventListener("change", (ev) => {
+    state.links = ev.target.checked;
+    updateLinks();
+    saveSettings();
+  });
+  function setNames(mode) {
+    state.names = NAME_MODES.includes(mode) ? mode : "main";
+    for (const b of document.querySelectorAll("[data-names]")) b.setAttribute("aria-pressed", String(b.dataset.names === state.names));
+    renderLabelTexts();
+  }
+  for (const b of document.querySelectorAll("[data-names]")) {
+    b.addEventListener("click", () => {
+      setNames(b.dataset.names);
+      saveSettings();
+    });
+  }
+
+  // ---- colour and group by ----
+  function setGroup(mode) {
+    state.group = GROUP_MODES.includes(mode) ? mode : "exp";
+    for (const b of document.querySelectorAll("[data-group]")) b.setAttribute("aria-pressed", String(b.dataset.group === state.group));
+    mapEl.dataset.group = state.group;
+    applyColors();
+    renderList();
+    renderLegend();
+    drawMinimap();
+    if (state.selected != null) renderInfo(byId.get(state.selected));
+  }
+  for (const b of document.querySelectorAll("[data-group]")) {
+    b.addEventListener("click", () => {
+      setGroup(b.dataset.group);
+      saveSettings();
+    });
+  }
+  // the groups of the shown areas, as swatches; click one to fly to it
+  function renderLegend() {
+    const box = $("legend");
+    box.hidden = state.group === "exp";
+    if (box.hidden) return;
+    const shown = zones.filter((z) => state.exps.has(z.exp));
+    const groups = groupZones(shown, state.group, groupOrder(state.group, zones));
+    box.innerHTML = [...groups].map(([k, zs]) => `<button type="button" class="leg" data-leg="${esc(k)}" data-gc="${groupColor(state.group, k, regionPalette)}" title="${esc(tr("legendHint"))}"><span class="sw"></span><span class="leg-nm">${esc(groupName(k))}</span><span class="count">${zs.length}</span></button>`).join("");
+    paint(box);
+  }
+  $("legend").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-leg]");
+    if (!b) return;
+    const pts = zones.filter((z) => z.at && state.exps.has(z.exp) && groupKey(z, state.group) === b.dataset.leg)
+      .flatMap((z) => (z.shape ? z.shape.flat() : [z.at]));
+    if (pts.length) viewer.flyTo(viewForBox(bbox([pts]), viewer.screen, 0.75, 0.6));
+  });
+
   $("opacity").addEventListener("input", (ev) => {
     mapEl.style.setProperty("--fill", ev.target.value);
     saveSettings();
@@ -236,6 +500,12 @@ async function main() {
 
   // ---- tooltip ----
   const tip = $("tip");
+  // the area under the pointer on the map lights up its connections
+  let mapHot = null;
+  function setMapHot(z) {
+    mapHot = z;
+    for (const l of links) l.el.classList.toggle("near-hot", !!z && (l.a === z || l.b === z));
+  }
   const zoneOf = (target) => {
     const el = target?.closest?.("[data-id]");
     return el && mapEl.contains(el) ? byId.get(Number(el.dataset.id)) : null;
@@ -248,19 +518,27 @@ async function main() {
     const z = zoneOf(ev.target);
     if (!z || ev.target.classList.contains("off")) {
       tip.hidden = true;
+      if (mapHot) setMapHot(null);
       return;
     }
+    if (mapHot !== z) setMapHot(z);
     const hasMap = gameMaps?.[z.id]?.length;
-    tip.innerHTML = `<b>${esc(nameOf(z))}</b><span class="tip-exp" data-exp="${z.exp}">${esc(expName(z.exp, L(), true))}</span>`
+    const sub = otherName(z, names, L());
+    const grp = state.group !== "exp" ? `<span class="tip-exp" data-gc="${colorOf(z)}">${esc(groupName(groupKey(z, state.group)))}</span>` : "";
+    tip.innerHTML = `<b>${esc(nameOf(z))}</b>${sub ? `<span class="tip-sub">${esc(sub)}</span>` : ""}${grp}<span class="tip-exp" data-exp="${z.exp}">${esc(expName(z.exp, L(), true))}</span>`
       + `${z.kind !== "field" ? `<span class="tip-kind">${esc(kindName(z.kind, L()))}</span>` : ""}`
       + `${hasMap ? `<span class="tip-kind">${esc(tr("areaMap"))} ×${hasMap}</span>` : ""}`;
+    paint(tip);
     tip.hidden = false;
     const r = tip.getBoundingClientRect();
     const x = Math.min(window.innerWidth - r.width - 8, ev.clientX + 14);
     const y = ev.clientY + 18 + r.height > window.innerHeight ? ev.clientY - r.height - 10 : ev.clientY + 18;
     tip.style.transform = `translate(${x}px, ${y}px)`;
   });
-  mapEl.addEventListener("pointerleave", () => (tip.hidden = true));
+  mapEl.addEventListener("pointerleave", () => {
+    tip.hidden = true;
+    setMapHot(null);
+  });
   mapEl.addEventListener("click", (ev) => {
     if (viewer.wasDrag()) return;
     const z = zoneOf(ev.target);
@@ -275,10 +553,14 @@ async function main() {
     const z = id != null ? byId.get(id) : null;
     if (!z) {
       $("info").hidden = true;
+      updateLinks();
+      updateLabels();
       writeHash();
       return;
     }
     for (const el of els.get(id) || []) el.classList.add("sel");
+    updateLinks();
+    updateLabels();
     if (!state.exps.has(z.exp)) {
       state.exps.add(z.exp);
       applyFilters();
@@ -295,7 +577,7 @@ async function main() {
   }
 
   const link = (z) =>
-    `<button class="link-btn goto" data-goto="${z.id}" data-exp="${z.exp}"><span class="sw"></span>${esc(nameOf(z))}</button>`;
+    `<button class="link-btn goto" data-goto="${z.id}" data-exp="${z.exp}"${state.group !== "exp" ? ` data-gc="${colorOf(z)}"` : ""}><span class="sw"></span>${esc(nameOf(z))}</button>`;
   const mapUrl = (zone, idx) => `game/maps/${zone}-${idx}.webp`;
 
   // The area's own in-game map(s): a picture with a button per floor; click it for the large view.
@@ -314,20 +596,24 @@ async function main() {
     const e = EXP_BY_KEY[z.exp];
     const parent = z.parent != null ? byId.get(z.parent) : null;
     const besideOf = z.besideOf != null ? byId.get(z.besideOf) : null;
-    const kids = (children.get(z.id) || []).slice().sort(byName);
+    const near = (neighbours.get(z.id) || []).slice().sort(byName);
+    const nearIds = new Set(near.map((o) => o.id));
+    // areas entered from here some other way (battlefields, instances): the ones a zone line doesn't already list
+    const kids = (children.get(z.id) || []).filter((o) => !nearIds.has(o.id)).sort(byName);
     let where;
     if (z.shape) where = tr("drawn");
     else if (z.near && (parent || besideOf)) where = tr("beside", { p: esc(nameOf(parent || besideOf)) });
     else if (z.at) where = tr("marked");
     else where = tr("notOnMap");
-    const other = L() === "ja" ? z.en : names?.zones?.[z.id]?.ja;
+    const other = otherName(z, names, L());
     $("infoBody").innerHTML = `
       <h2>${esc(nameOf(z))}</h2>
-      ${other && other !== nameOf(z) ? `<p class="alt-name">${esc(other)}</p>` : ""}
+      ${other ? `<p class="alt-name">${esc(other)}</p>` : ""}
       <p class="badge" data-exp="${e.key}">${logo(e.key, "badge-logo")}<span>${esc(expName(e.key, L()))} &middot; ${e.year}</span></p>
       <dl>
         <dt>${esc(tr("type"))}</dt><dd>${esc(kindName(z.kind, L()))}</dd>
         ${z.region ? `<dt>${esc(tr("region"))}</dt><dd>${esc(regionName(z.region, names, L()))}</dd>` : ""}
+        <dt>${esc(tr("land"))}</dt><dd>${esc(LAND_BY_KEY[landOf(z)][L()])}</dd>
         ${z.released ? `<dt>${esc(tr("added"))}</dt><dd>${esc(z.released)}</dd>` : ""}
         <dt>${esc(tr("onMap"))}</dt><dd>${where}</dd>
       </dl>
@@ -335,8 +621,10 @@ async function main() {
       ${z.note && L() === "en" ? `<p class="note">${esc(z.note)}</p>` : ""}
       ${parent ? `<h3>${esc(tr("foundIn"))}</h3><p>${link(parent)}</p>` : ""}
       ${!parent && besideOf ? `<h3>${esc(tr("shownBeside"))}</h3><p>${link(besideOf)}</p>` : ""}
+      ${near.length ? `<h3>${esc(tr("connects", { n: near.length }))}</h3><div class="kids">${near.map(link).join("")}</div>` : ""}
       ${kids.length ? `<h3>${esc(tr("reached", { n: kids.length }))}</h3><div class="kids">${kids.map(link).join("")}</div>` : ""}
       <p class="actions"><button class="btn" id="zoomTo">${esc(tr("zoomTo"))}</button></p>`;
+    paint($("infoBody"));
     $("info").hidden = false;
     $("zoomTo").addEventListener("click", () => flyToZone(z));
     const floors = gameMaps?.[z.id] || [];
@@ -497,21 +785,27 @@ async function main() {
     if (!ev.target.closest(".search")) results.hidden = true;
   });
 
-  // ---- the list of all areas ----
+  // ---- the list of all areas, grouped like the map is coloured; both languages' names ----
   function renderList() {
     const list = filterZones(zones, { exps: state.exps, query: state.query });
     $("listCount").textContent = String(list.length);
     if (!$("listBox").open) return;
-    const groups = groupByExpansion(list);
+    const groups = groupZones(list, state.group, groupOrder(state.group, zones));
+    const byExp = state.group === "exp";
     let html = "";
     for (const [k, zs] of groups) {
-      if (!zs.length) continue;
       if (!state.query) zs.sort(byName);
-      html += `<h3 data-exp="${k}"><span class="sw"></span>${esc(expName(k, L()))} <span class="count">${zs.length}</span></h3><ul>`;
-      html += zs.map((z) => `<li><button class="link-btn" data-goto="${z.id}">${esc(z.name)}</button><span class="kind">${gameMaps?.[z.id] ? '<span class="has-map" aria-hidden="true">▦</span> ' : ""}${z.kind === "field" ? "" : esc(kindName(z.kind, L()))}</span></li>`).join("");
+      const head = byExp ? `data-exp="${k}"` : `data-gc="${groupColor(state.group, k, regionPalette)}"`;
+      html += `<h3 ${head}><span class="sw"></span>${esc(groupName(k))} <span class="count">${zs.length}</span></h3><ul>`;
+      html += zs.map((z) => {
+        const sub = otherName(z, names, L());
+        const meta = [gameMaps?.[z.id] ? '<span class="has-map" aria-hidden="true">▦</span>' : "", z.kind === "field" || state.group === "kind" ? "" : esc(kindName(z.kind, L()))].filter(Boolean).join(" ");
+        return `<li${byExp ? "" : ` data-exp="${z.exp}"`}><button class="link-btn" data-goto="${z.id}">${byExp ? "" : `<span class="dot" title="${esc(expName(z.exp, L()))}"></span>`}<span class="nm">${esc(nameOf(z))}</span>${sub ? `<span class="sub" lang="${L() === "ja" ? "en" : "ja"}">${esc(sub)}</span>` : ""}</button><span class="kind">${meta}</span></li>`;
+      }).join("");
       html += "</ul>";
     }
     $("list").innerHTML = html || `<p class="empty">${esc(tr("noMatch"))}</p>`;
+    paint($("list"));
   }
   $("listBox").addEventListener("toggle", renderList);
 
@@ -528,12 +822,21 @@ async function main() {
     mctx.globalAlpha = 0.55;
     for (const z of zones) {
       if (!z.shape || !state.exps.has(z.exp)) continue;
-      mctx.fillStyle = EXP_BY_KEY[z.exp].color;
+      mctx.fillStyle = colorOf(z);
       mctx.beginPath();
       for (const ring of z.shape) ring.forEach(([x, y], i) => (i ? mctx.lineTo(x * k, y * k) : mctx.moveTo(x * k, y * k)));
       mctx.fill();
     }
     mctx.globalAlpha = 1;
+    if (state.hover?.at) {
+      mctx.beginPath();
+      mctx.arc(state.hover.at[0] * k, state.hover.at[1] * k, 5, 0, Math.PI * 2);
+      mctx.fillStyle = "#fff";
+      mctx.fill();
+      mctx.lineWidth = 2;
+      mctx.strokeStyle = "#111";
+      mctx.stroke();
+    }
     const v = viewer.view, scr = viewer.screen;
     const a = screenToWorld(v, 0, 0), b = screenToWorld(v, scr.w, scr.h);
     mctx.strokeStyle = "#fff";
@@ -573,11 +876,15 @@ async function main() {
     }
   });
 
+  // Where the open panel ends on a wide screen (0 on phones or when it is folded away).
+  function panelEdge() {
+    return viewer.screen.w > 720 && !$("panel").classList.contains("collapsed") ? $("panel").getBoundingClientRect().right : 0;
+  }
+
   // The whole world, fitted into the space the open panel leaves free.
   function homeView() {
     const scr = viewer.screen;
-    const panel = $("panel").getBoundingClientRect();
-    const left = scr.w > 720 && !$("panel").classList.contains("collapsed") ? panel.right : 0;
+    const left = panelEdge();
     const v = fitView(viewer.world, { w: scr.w - left, h: scr.h }, 0.98);
     return { ...v, x: v.x + left };
   }
@@ -601,6 +908,11 @@ async function main() {
     mapEl.classList.toggle(layerToggles[id], !$(id).checked);
   }
   setPanel(saved.panel ?? window.innerWidth > 720);
+  state.links = saved.links ?? true;
+  $("showLinks").checked = state.links;
+  state.names = NAME_MODES.includes(saved.names) ? saved.names : "main";
+  for (const b of document.querySelectorAll("[data-names]")) b.setAttribute("aria-pressed", String(b.dataset.names === state.names));
+  setGroup(saved.group);
 
   const h = parseHash(location.hash);
   if (h.exps) state.exps = new Set(h.exps.filter((k) => EXP_BY_KEY[k]));

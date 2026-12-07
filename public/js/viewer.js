@@ -1,5 +1,5 @@
 // A pan-and-zoom viewer for the tiled map, with an SVG layer and a marker layer in map coordinates.
-import { clampView, fitView, levelFor, visibleTiles, zoomAt, centreOn, screenToWorld } from "./view.js";
+import { clampView, fitView, levelFor, visibleTiles, zoomAt, centreOn, screenToWorld, zoomBand } from "./view.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const BACKDROP_LEVEL = 2;
@@ -30,7 +30,9 @@ export class MapViewer {
     this.svg.setAttribute("height", info.height);
     this.markers = document.createElement("div");
     this.markers.className = "markers";
-    this.layer.append(this.backdrop, this.tileLayer, this.svg, this.markers);
+    this.labels = document.createElement("div");
+    this.labels.className = "labels";
+    this.layer.append(this.backdrop, this.tileLayer, this.svg, this.markers, this.labels);
     el.append(this.layer);
 
     this.measure();
@@ -85,7 +87,7 @@ export class MapViewer {
     const { x, y, s } = this.view;
     this.layer.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
     this.layer.style.setProperty("--inv", String(1 / s));
-    this.el.dataset.zoom = s < 0.17 ? "far" : s < 0.3 ? "mid" : "near";
+    this.el.dataset.zoom = zoomBand(s);
     this.updateTiles();
   }
 

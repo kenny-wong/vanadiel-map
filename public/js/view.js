@@ -96,3 +96,8 @@ export function parseHash(hash) {
   }
   return out;
 }
+
+// Zoom band for what the map shows: "far" (whole world), "mid", or "near".
+export function zoomBand(s) {
+  return s < 0.17 ? "far" : s < 0.3 ? "mid" : "near";
+}

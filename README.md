@@ -11,7 +11,14 @@ area by the expansion that added it.
   after each release. "Highlight only what that step added" fades everything older.
 - Cities, dungeons, battlefields and areas that aren't drawn on the map (Abyssea, Dynamis,
   the sky, Escha, Reisenjima...) are markers at their entrance or beside the zone they belong to.
-- Search any of the ~290 areas (`/`), open the full list, click an area for its details.
+- **Colour and group by** expansion, land (Quon, Mindartia, Elshimo, Aht Urhgan, Ulbuka...), region or type.
+  The map, the minimap and the list all follow it; the legend's groups fly you to them.
+- **Connections between areas**: a line for every zone line (where you can walk from one area into the next),
+  taken from the LandSandBoat server's zone data. The lines of the selected or pointed-at area light up.
+- **Names on the map** in the page's language, or both languages; region names when zoomed out, more area
+  names as you zoom in, never overlapping.
+- Search any of the ~290 areas (`/`), open the full list (grouped like the map, each area in both languages),
+  click an area for its details. Pointing at an area in the list rings it on the map, or shows an arrow to it.
 - The address bar keeps the view, the selected area and the filter, so a link opens the same map.
 - English or Japanese (EN / 日本語 beside the search): area and region names, expansion names and the page's words.
   Search finds an area by either language's name.
@@ -54,7 +61,8 @@ python tools/extract_game.py            # about 4 minutes; --size 512 for smalle
 | `tools/places.json` | by hand | Seed points inside each drawn zone; marker spots for cities and dungeons |
 | `public/data/zone-shapes.json` | `python tools/make_zones.py` | One outline per drawn zone |
 | `tools/areas.json` | by hand | Every area: name, expansion, type, region, parent |
-| `public/data/zones.json` | `npm run build:catalog` | What the page loads: areas + shapes + marker spots |
+| `tools/links.json` | `node tools/build-links.js [server folder]` | Which areas join by a zone line, from LandSandBoat `data/zones/*/zone.yaml` |
+| `public/data/zones.json` | `npm run build:catalog` | What the page loads: areas + shapes + marker spots + links |
 
 `make_zones.py` finds the zone maps drawn on the base map (inland pixels with many fine
 lines or a fill unlike the plain parchment), keeps the drawn areas that hold a seed and

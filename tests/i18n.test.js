@@ -65,3 +65,14 @@ test("the client's pictures stay out of git", () => {
   const ignore = readFileSync(new URL("../.gitignore", import.meta.url), "utf8");
   assert.match(ignore, /^public\/game\/$/m);
 });
+
+test("the other language's name, and English back after the page swapped names", async () => {
+  const { otherName } = await import("../public/js/i18n.js");
+  const names = { zones: { 9: { en: "Pso'Xja", ja: "ソ・ジヤ" } } };
+  const z = { id: 9, name: "Pso'Xja", en: "Pso'Xja" };
+  assert.equal(otherName(z, names, "en"), "ソ・ジヤ");
+  assert.equal(otherName(z, names, "ja"), "Pso'Xja");
+  z.name = "ソ・ジヤ"; // the page shows Japanese names, then goes back to English
+  assert.equal(areaName(z, names, "en"), "Pso'Xja");
+  assert.equal(otherName({ id: 5, name: "Uleguerand Range" }, names, "ja"), "");
+});

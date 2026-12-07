@@ -51,6 +51,20 @@ export const STRINGS = {
   panel: { en: "Show or hide the controls", ja: "操作パネルの表示／非表示" },
   language: { en: "Language", ja: "言語" },
   overview: { en: "Overview map: click to jump", ja: "全体図：クリックで移動" },
+  groupBy: { en: "Colour and group by", ja: "色分け・グループ" },
+  groupExp: { en: "Expansion", ja: "拡張" },
+  groupLand: { en: "Land", ja: "大陸" },
+  groupRegion: { en: "Region", ja: "地方" },
+  groupKind: { en: "Type", ja: "種類" },
+  legendHint: { en: "Click a group to fly to it.", ja: "グループをクリックで移動" },
+  land: { en: "Land", ja: "大陸" },
+  noRegion: { en: "No region", ja: "地方なし" },
+  links: { en: "Connections between areas", ja: "エリア間のつながり" },
+  names: { en: "Names on the map", ja: "地図上のエリア名" },
+  namesOff: { en: "Off", ja: "なし" },
+  namesMain: { en: "English", ja: "日本語" },
+  namesBoth: { en: "Both", ja: "両方" },
+  connects: { en: "Connects to ({n})", ja: "つながっているエリア（{n}）" },
   mapCredit: {
     en: "Area maps from your FFXI client (© Square Enix); HD maps where installed by Remapster (spalose, CC BY-SA 4.0).",
     ja: "エリアマップは FFXI クライアントより（© SQUARE ENIX）。HD マップは Remapster（spalose、CC BY-SA 4.0）。",
@@ -97,7 +111,15 @@ export const kindName = (key, lang) => KIND_NAMES[key]?.[lang] || KIND_NAMES[key
 
 // An area's name in a language: the client's Japanese name when there is one, else the catalogue's (English).
 export function areaName(zone, names, lang) {
-  return (lang === "ja" && names?.zones?.[zone.id]?.ja) || zone.name;
+  return (lang === "ja" && names?.zones?.[zone.id]?.ja) || zone.en || zone.name; // en: the page swaps name per language
+}
+
+// The other language's name of an area (shown under the main one), or "" when there is none or it is the same.
+export function otherName(zone, names, lang) {
+  const ja = names?.zones?.[zone.id]?.ja;
+  const en = zone.en || zone.name;
+  const other = lang === "ja" ? en : ja;
+  return other && other !== areaName(zone, names, lang) ? other : "";
 }
 
 // A region's name: Japanese from the client's list when it knows the region, else as it is.

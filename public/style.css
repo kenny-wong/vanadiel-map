@@ -52,16 +52,15 @@ h1, h2, h3 { margin: 0; }
   fill: var(--c);
   fill-opacity: var(--fill);
   stroke: var(--c);
-  stroke-width: 2;
+  stroke-width: calc(1.5px * var(--inv)); /* screen pixels: the layer's CSS scale is undone with --inv */
   stroke-opacity: 0.9;
   stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
   pointer-events: visiblePainted;
   cursor: pointer;
   transition: fill-opacity 0.15s, stroke-width 0.15s;
 }
-.zone:hover { fill-opacity: calc(var(--fill) + 0.2); stroke-width: 3; }
-.zone.sel { fill-opacity: calc(var(--fill) + 0.25); stroke: #fff; stroke-width: 3.5; }
+.zone:hover { fill-opacity: calc(var(--fill) + 0.2); stroke-width: calc(2.5px * var(--inv)); }
+.zone.sel { fill-opacity: calc(var(--fill) + 0.25); stroke: #fff; stroke-width: calc(3px * var(--inv)); }
 .zone.old { fill-opacity: calc(var(--fill) * 0.25); stroke-opacity: 0.25; }
 .zone.off, #map.hide-shapes .zone { display: none; }
 
@@ -90,7 +89,7 @@ h1, h2, h3 { margin: 0; }
 #map.hide-dungeon .k-dungeon,
 #map.hide-other .k-other { display: none; }
 /* zoomed far out, only cities show; the rest appear as you zoom in */
-#map[data-zoom="far"] .marker:not(.k-city):not(.sel) { display: none; }
+#map[data-zoom="far"] .marker:not(.k-city):not(.sel):not(.hl) { display: none; }
 
 /* ---------- panels ---------- */
 .panel, .info, .zoombar, .minimap, .tip, .results {
@@ -346,3 +345,86 @@ body.lb-open .tip { display: none; }
   .ver { display: none; }
 }
 .lb-credit { margin: 0; padding: 6px 14px 10px; color: var(--ink-3); font-size: 11.5px; text-align: center; }
+
+/* ---------- 1.2.0: grouping, connections, names on the map, pointing at areas ---------- */
+.seg { display: flex; border: 1px solid var(--panel-line); border-radius: 9px; overflow: hidden; margin-top: 8px; }
+.seg button { flex: 1 1 auto; min-width: 0; border: 0; border-left: 1px solid var(--panel-line); background: transparent; height: 32px; padding: 0 6px; font-size: 12.5px; cursor: pointer; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg button:first-child { border-left: 0; }
+.seg button:hover { background: rgba(255, 255, 255, .08); }
+.seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--ink); font-weight: 700; }
+.seg-sm { margin-top: 4px; }
+.seg-sm button { height: 28px; font-size: 12px; }
+.names-row { margin-top: 8px; color: var(--ink-2); font-size: 13px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; max-height: 168px; overflow-y: auto; }
+.leg { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px 3px 6px; border: 1px solid var(--panel-line); border-radius: 8px; background: rgba(255, 255, 255, .04); cursor: pointer; font-size: 12px; text-align: left; }
+.leg:hover { border-color: color-mix(in srgb, var(--c) 70%, transparent); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.leg .sw { width: 10px; height: 10px; }
+.leg-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the list: the page language's name first, the other under it (English page) or beside it (Japanese page) */
+.list li { align-items: baseline; }
+.list .link-btn { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; min-width: 0; }
+.list .nm { color: var(--ink); }
+.list .link-btn:hover .nm { color: var(--accent); }
+.list .sub { color: var(--ink-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+html[lang="en"] .list .sub { flex-basis: 100%; margin-top: -1px; }
+.list .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-left: -15px; margin-right: 7px; flex: none; align-self: center; }
+html[lang="en"] .list .dot { align-self: flex-start; margin-top: 6px; }
+.list li:has(.link-btn:hover), .list li:has(.link-btn:focus-visible) { background: rgba(255, 255, 255, .06); border-radius: 6px; }
+.tip-sub { font-size: 12px; color: var(--ink-2); margin-top: -2px; }
+
+/* connections */
+/* the world layer is scaled by CSS, which non-scaling-stroke ignores: widths are screen pixels times --inv */
+.link { stroke: #fffdf5; stroke-opacity: .85; stroke-width: calc(2px * var(--inv)); stroke-linecap: round; fill: none; }
+.link.off, #map.hide-links .links { display: none; }
+#map.links-hot .link { stroke-opacity: .35; }
+#map .link.near-hot { stroke-opacity: 1; stroke-width: calc(3px * var(--inv)); }
+#map .link.hot { stroke: var(--accent); stroke-opacity: 1; stroke-width: calc(3.5px * var(--inv)); }
+
+/* names on the map, kept the same size on screen at any zoom */
+.labels { position: absolute; left: 0; top: 0; pointer-events: none; }
+#map.hide-names .labels { display: none; }
+.lbl {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  transform-origin: 0 0;
+  transform: scale(var(--inv)) translate(-50%, 8px);
+  color: #fffaf0;
+  font-size: 12px;
+  line-height: 1.15;
+  text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 2px #000;
+  visibility: hidden;
+}
+.lbl.on-shape, .lbl.region { transform: scale(var(--inv)) translate(-50%, -50%); }
+.lbl b { font-weight: 600; }
+.lbl small { font-size: 10.5px; color: #e9dfcc; }
+.lbl.show { visibility: visible; }
+.lbl.region { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; color: #fff0c8; text-transform: uppercase; opacity: .92; }
+html[lang="ja"] .lbl.region { text-transform: none; letter-spacing: .12em; }
+
+/* the area pointed at in the list */
+.zone.hl { fill-opacity: calc(var(--fill) + 0.3); stroke: #fff; stroke-width: calc(3px * var(--inv)); }
+.marker.hl { outline: 3px solid #fff; z-index: 4; }
+.locator {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, #000) 80%, transparent), 0 0 12px rgba(0, 0, 0, .6);
+  transform: scale(var(--inv));
+  pointer-events: none;
+  animation: locate 1.1s ease-out infinite;
+  z-index: 5;
+}
+@keyframes locate { 0% { opacity: 1; scale: .6; } 100% { opacity: .15; scale: 1.25; } }
+.pointer { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; }
+.pointer-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; border-left: 16px solid var(--accent); border-top: 9px solid transparent; border-bottom: 9px solid transparent; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8)); }
+.pointer-name { position: absolute; left: 14px; top: -11px; padding: 2px 8px; border-radius: 6px; background: rgba(22, 20, 17, .92); border: 1px solid var(--panel-line); font-size: 12px; white-space: nowrap; }
+.pointer.flip .pointer-name { left: auto; right: 14px; }
+@media (prefers-reduced-motion: reduce) { .locator { animation: none; } }

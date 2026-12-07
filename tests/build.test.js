@@ -33,3 +33,18 @@ test("buildCatalog places areas from shapes, points and parents", () => {
   assert.equal(z[14].at, undefined);
   assert.equal(out.width, 2000);
 });
+
+test("zone lines become undirected links between catalogue areas", async () => {
+  const { linkPairs, parseZoneEnum, parseZonelines } = await import("../tools/links-build.js");
+  const ids = parseZoneEnum("xi.zone =\n{\n    UNKNOWN = 0,\n    WEST_RONFAURE                  = 100,\n    EAST_RONFAURE = 101,\n}");
+  assert.deepEqual(ids, { unknown: 0, west_ronfaure: 100, east_ronfaure: 101 });
+  const yaml = "type: [outdoors]\nzonelines:\n\n  z1:\n    from:  [1, 2, 3]\n    to:    east_ronfaure\n  z2:\n    to:    east_ronfaure\nnpcs:\n  to:    not_a_zoneline\n";
+  assert.deepEqual(parseZonelines(yaml), ["east_ronfaure"]);
+  assert.deepEqual(linkPairs([[101, 100], [100, 101], [100, 100], [5, 3], [7, undefined]]), [[3, 5], [100, 101]]);
+  const areas = [
+    { id: 100, name: "West Ronfaure", expansion: "original", kind: "field" },
+    { id: 101, name: "East Ronfaure", expansion: "original", kind: "field" },
+  ];
+  const out = buildCatalog(areas, { points: { 100: [1, 1], 101: [2, 2] } }, { width: 10, height: 10, shapes: {} }, [[100, 101], [100, 999]]);
+  assert.deepEqual(out.links, [[100, 101]]);
+});

@@ -19,7 +19,7 @@ export function ringPositions(anchor, n, first = 46, step = 30) {
   return out;
 }
 
-export function buildCatalog(areas, places, shapesFile) {
+export function buildCatalog(areas, places, shapesFile, links = []) {
   const shapes = shapesFile.shapes || {};
   const byId = new Map(areas.map((a) => [String(a.id), a]));
   const byName = new Map(areas.map((a) => [a.name.toLowerCase(), a]));
@@ -82,5 +82,8 @@ export function buildCatalog(areas, places, shapesFile) {
     });
   }
   zones.sort((a, b) => a.id - b.id);
-  return { width: shapesFile.width, height: shapesFile.height, zones };
+  // zone-line links between two areas that are both in the catalogue
+  const ids = new Set(zones.map((z) => z.id));
+  const kept = links.filter(([a, b]) => a !== b && ids.has(a) && ids.has(b));
+  return { width: shapesFile.width, height: shapesFile.height, zones, links: kept };
 }
