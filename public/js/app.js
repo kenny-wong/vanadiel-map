@@ -10,6 +10,7 @@ import { areaName, expName, kindName, otherName, pickLang, regionName, t } from 
 import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines } from "./points.js";
 import { buildGraph, exitsTowards, findRoute } from "./routes.js";
 import { linkPath, routeChain } from "./curves.js";
+import { setupMonsters } from "./library.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const SETTINGS_KEY = "vanadiel-map:settings:v1";
@@ -31,7 +32,7 @@ const state = {
   panelW: PANEL_WIDTH, // the side panel's width on wide screens, dragged by its right edge
   infoW: INFO_WIDTH, // the info card's width on wide screens, dragged by its left edge
   collapsed: {}, // list groups folded away, per grouping: { land: ["quon", ...] }
-  pts: { exit: true, nm: true, q: true, m: true }, // exits, NMs, quest NPCs, mission NPCs shown on the area maps
+  pts: { exit: true, tp: true, nm: true, mob: true, q: true, m: true }, // marks shown on the area maps (POINT_KINDS)
   route: null, // { from, to, steps } (routes.js findRoute), drawn on the world map
   cameFrom: null, // the area selected before this one: its exit back is marked as where you arrive
   picking: false, // the next area clicked on the map is the route's destination
@@ -61,6 +62,7 @@ function saveSettings() {
     infoW: state.infoW,
     collapsed: state.collapsed,
     pts: state.pts,
+    ...(lib.settings?.() || {}),
   };
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
@@ -75,15 +77,18 @@ function markerGroup(z) {
   return "other";
 }
 
+let lib = { ok: false }; // the monster library (library.js), once the data is in
+
 async function main() {
   // game/ is made on this PC from the FFXI client (tools/extract_game.py); the page works without it
-  const [info, data, names, gameMaps, pointsIndex, exitsData] = await Promise.all([
+  const [info, data, names, gameMaps, pointsIndex, exitsData, mobsData] = await Promise.all([
     getJson("tiles/info.json"),
     getJson("data/zones.json"),
     getJson("game/names.json"),
     getJson("game/maps.json"),
     getJson("game/points.json"), // {zone: [NMs, quest NPCs, mission NPCs]} (tools/extract_points.py)
     getJson("game/exits.json"), // {zone: [[to, map, px, py, grid, kind]]}: where each exit is on the area's map
+    getJson("game/mobs.json"), // the monster library and the key places (tools/extract_mobs.py)
   ]);
   const logos = new Set(names?.logos || []);
   const zones = data.zones.filter((z) => EXP_BY_KEY[z.exp]);
@@ -142,11 +147,12 @@ async function main() {
 
   // ---- colours by group (expansion colours come from the stylesheet; other groups are set here) ----
   const regionPalette = regionColors(regionOrder(zones));
-  const colorOf = (z) => groupColor(state.group, groupKey(z, state.group), regionPalette);
+  const colorOf = (z) => (state.group === "hunt" && lib.ok ? lib.huntColor(z) : groupColor(state.group, groupKey(z, state.group), regionPalette));
   const groupName = (key) => {
     if (state.group === "land") return LAND_BY_KEY[key]?.[L()] || key;
     if (state.group === "region") return key === "none" ? tr("noRegion") : regionName(key, names, L());
     if (state.group === "kind") return kindName(key, L());
+    if (state.group === "hunt") return tr(key);
     return expName(key, L());
   };
   // generated HTML carries data-gc="<colour>"; the CSP forbids style attributes, so the colour is set here
@@ -414,6 +420,7 @@ async function main() {
     for (const z of zones) for (const el of els.get(z.id)) if (el.tagName === "BUTTON") el.setAttribute("aria-label", z.name);
     renderChips();
     renderLabelTexts();
+    if (lib.ok) lib.applyLanguage();
     applyFilters();
     if (state.selected != null) renderInfo(byId.get(state.selected));
     if (lb.zone) openLightbox(lb.zone, lb.idx);
@@ -446,6 +453,7 @@ async function main() {
         el.classList.toggle("old", on && old);
       }
     }
+    if (lib.ok) lib.onFilters();
     renderList();
     renderLegend();
     updateLinks();
@@ -477,6 +485,7 @@ async function main() {
       mapEl.classList.toggle(cls, !ev.target.checked);
       updateLinks();
       updateLabels();
+      if (lib.ok) lib.update();
       saveSettings();
     });
   }
@@ -498,15 +507,21 @@ async function main() {
   }
 
   // ---- colour and group by ----
+  let lastGroup = "exp"; // the grouping to go back to when the map stops being coloured by hunting
   function setGroup(mode) {
-    state.group = GROUP_MODES.includes(mode) ? mode : "exp";
+    state.group = GROUP_MODES.includes(mode) && (mode !== "hunt" || lib.ok) ? mode : "exp";
+    if (state.group !== "hunt") lastGroup = state.group;
     for (const b of document.querySelectorAll("[data-group]")) b.setAttribute("aria-pressed", String(b.dataset.group === state.group));
     mapEl.dataset.group = state.group;
+    if (lib.ok) lib.syncHuntMap();
+    refreshGroup();
+    if (state.selected != null) renderInfo(byId.get(state.selected));
+  }
+  function refreshGroup() {
     applyColors();
     renderList();
     renderLegend();
     drawMinimap();
-    if (state.selected != null) renderInfo(byId.get(state.selected));
   }
   for (const b of document.querySelectorAll("[data-group]")) {
     b.addEventListener("click", () => {
@@ -514,6 +529,10 @@ async function main() {
       saveSettings();
     });
   }
+  const setGroupSaved = (mode) => {
+    setGroup(mode);
+    saveSettings();
+  };
   // the groups of the shown areas, as swatches; click one to fly to it
   function renderLegend() {
     const box = $("legend");
@@ -619,6 +638,16 @@ async function main() {
       tip.hidden = true;
       return;
     }
+    const kp = lib.ok ? lib.kpAt(ev.target) : null;
+    if (kp) {
+      tip.innerHTML = lib.kpTip(kp);
+      tip.hidden = false;
+      const r = tip.getBoundingClientRect();
+      const y = ev.clientY + 18 + r.height > window.innerHeight ? ev.clientY - r.height - 10 : ev.clientY + 18;
+      tip.style.transform = `translate(${Math.min(window.innerWidth - r.width - 8, ev.clientX + 14)}px, ${y}px)`;
+      if (mapHot) setMapHot(null);
+      return;
+    }
     const regionEl = ev.target.closest?.(".lbl.region");
     if (regionEl) {
       const r = regionEl.dataset.region;
@@ -656,6 +685,12 @@ async function main() {
   });
   mapEl.addEventListener("click", (ev) => {
     if (viewer.wasDrag()) return;
+    const kp = lib.ok ? lib.kpAt(ev.target) : null;
+    if (kp) {
+      tip.hidden = true;
+      lib.kpClick(kp);
+      return;
+    }
     const region = ev.target.closest?.(".lbl.region")?.dataset.region;
     if (region) {
       flyToRegion(region);
@@ -686,6 +721,7 @@ async function main() {
     const z = id != null ? byId.get(id) : null;
     if (!z) {
       $("info").hidden = true;
+      if (lib.ok) lib.clearArea();
       updateLinks();
       updateLabels();
       writeHash();
@@ -763,6 +799,7 @@ async function main() {
       </dl>
       ${routeSection()}
       ${mapSection(z)}
+      ${lib.ok ? lib.areaSection(z) : ""}
       ${z.note && L() === "en" ? `<p class="note">${esc(z.note)}</p>` : ""}
       ${parent ? `<h3>${esc(tr("foundIn"))}</h3><p>${link(parent)}</p>` : ""}
       ${!parent && besideOf ? `<h3>${esc(tr("shownBeside"))}</h3><p>${link(besideOf)}</p>` : ""}
@@ -795,12 +832,14 @@ async function main() {
       const idx = floors.findIndex((f) => f.map === arrive[1]);
       if (idx > 0) card.setFloor(idx); // open on the floor you arrive on
     }
-    const exitRows = exitsData?.[z.id] || [];
-    if (floors.length && (pointsIndex?.[z.id] || exitRows.length)) {
-      (pointsIndex?.[z.id] ? loadPoints(z.id) : Promise.resolve(null)).then((d) => {
+    mobHot = { rows: [], sticky: [] };
+    if (lib.ok) lib.renderArea(z);
+    if (floors.length && hasAreaData(z.id)) {
+      loadAreaData(z.id).then((d) => {
         if (infoCard !== card) return;
-        card.data = { nm: [], npc: [], items: {}, quests: {}, missions: {}, ...(d || {}), exits: exitRows };
+        card.data = d;
         renderPointsUi();
+        applyPendingFocus();
       });
     }
   }
@@ -987,20 +1026,118 @@ async function main() {
     if (!ptsCache.has(id)) ptsCache.set(id, getJson(`game/points/${id}.json`));
     return ptsCache.get(id);
   }
-  const ptKey = (kind) => (kind === "nm" || kind === "exit" ? kind : "npc");
+  // everything marked on an area's maps: NMs and NPCs, exits, monster spawns and teleports
+  const hasAreaData = (id) => !!(pointsIndex?.[id] || exitsData?.[id]?.length || (lib.ok && lib.has(id)));
+  function loadAreaData(id) {
+    return Promise.all([
+      pointsIndex?.[id] ? loadPoints(id) : null,
+      lib.ok ? lib.zoneFile(id) : null,
+    ]).then(([d, m]) => ({
+      nm: [], npc: [], items: {}, quests: {}, missions: {}, ...(d || {}),
+      exits: exitsData?.[id] || [], mobs: m?.m || [], tp: m?.tp || [], zone: id,
+    }));
+  }
+  const ptKey = (kind) => (["nm", "exit", "mob", "tp"].includes(kind) ? kind : "npc");
   // marks for one floor; their size is set in screen pixels through --u (picture units per screen pixel)
   function drawPoints(svg, d, map) {
     if (!svg) return;
     const places = placesOn(d, map, state.pts);
+    const rows = lib.ok ? lib.rowsOf(d.zone) : [];
     svg.innerHTML = places.map((p) => {
-      const cls = p.kind.split(" ").map((k) => `pt-${k}`).join(" ");
+      let cls = p.kind.split(" ").map((k) => `pt-${k}`).join(" ");
+      if (p.kind === "mob") {
+        const r = rows[p.i];
+        const con = r ? lib.conFor(r.lo, r.hi) : null;
+        cls += con ? ` con-${con}` : "";
+        if (r && r.flags & 1) cls += " aggro";
+        if (r && r.flags & 4) cls += " is-nm";
+      }
+      if (p.kind === "tp") cls += ` tp-${p.tk}`;
       const shape = p.kind === "nm" ? '<path d="M0 -1.15L1.15 0 0 1.15-1.15 0Z"/>'
-        : p.kind === "exit" ? '<rect x="-0.95" y="-0.95" width="1.9" height="1.9" rx="0.45"/>' : '<circle r="1"/>';
+        : p.kind === "exit" ? '<rect x="-0.95" y="-0.95" width="1.9" height="1.9" rx="0.45"/>'
+          : p.kind === "mob" ? '<circle r="0.55"/>'
+            : p.kind === "tp" ? '<path d="M0 -1.25L1.05 0 0 1.25-1.05 0Z"/>' : '<circle r="1"/>';
       const onRoute = p.kind === "exit" && isRouteExit(p.to) ? " route-exit" : "";
       const arrive = p.kind === "exit" && isCameFrom(p.to);
-      return `<g class="pt ${cls}${onRoute}${arrive ? " came-from" : ""}" data-pk="${ptKey(p.kind)}" data-pi="${p.i}"${p.to != null ? ` data-to="${p.to}"` : ""} transform="translate(${p.x} ${p.y})">${arrive ? '<circle class="arrive-ring" r="1"/>' : ""}${shape}</g>`;
+      return `<g class="pt ${cls}${onRoute}${arrive ? " came-from" : ""}" data-pk="${ptKey(p.kind)}" data-pi="${p.i}"${p.to != null ? ` data-to="${p.to}"` : ""}${p.n ? ` data-n="${p.n}"` : ""} transform="translate(${p.x} ${p.y})">${arrive ? '<circle class="arrive-ring" r="1"/>' : ""}${shape}</g>`;
     }).join("");
     sizePoints(svg);
+    paintMobHot();
+  }
+
+  // ---- one monster's spawns on the area maps: its marks stand out and its spawn areas are drawn ----
+  let mobHot = { rows: [], sticky: [] }; // rows pointed at; rows kept marked (the monster shown on the world map)
+  function hotMobs(rowIdx, on, sticky = false) {
+    if (sticky) mobHot.sticky = on ? rowIdx : [];
+    else mobHot.rows = on ? rowIdx : [];
+    if (on && !sticky && infoCard?.data) {
+      // show a floor it spawns on
+      const f = infoCard.floors[infoCard.shown]?.map;
+      const spots = rowIdx.flatMap((r) => infoCard.data.mobs[r]?.p || []);
+      if (spots.length && !spots.some((q) => q[0] === f)) card0SetFloor(spots[0][0]);
+    }
+    paintMobHot();
+  }
+  function paintMobHot() {
+    const show = [...new Set([...mobHot.rows, ...mobHot.sticky])];
+    for (const [svg, d, floors, idx] of [[$("miniPts"), infoCard?.data, infoCard?.floors, infoCard?.shown], [$("lbPts"), lb.data, gameMaps?.[lb.zone?.id], lb.idx]]) {
+      if (!svg || !d || !floors?.[idx]) continue;
+      const map = floors[idx].map;
+      for (const g of svg.querySelectorAll('.pt[data-pk="mob"]')) {
+        const r = Number(g.dataset.pi);
+        g.classList.toggle("hot", mobHot.rows.includes(r));
+        g.classList.toggle("mob-sel", mobHot.sticky.includes(r));
+      }
+      let g = svg.querySelector(".mob-spawn");
+      if (!g) {
+        g = document.createElementNS(SVGNS, "g");
+        g.setAttribute("class", "mob-spawn");
+        svg.prepend(g);
+      }
+      g.innerHTML = show.flatMap((r) => [
+        ...(d.mobs[r]?.a || []).filter((a) => a[0] === map).map((a) => `<polygon points="${a[1].join(" ")}"/>`),
+        ...(d.mobs[r]?.p || []).filter((q) => q[0] === map).map((q) => `<circle class="spot" cx="${q[1]}" cy="${q[2]}" r="1"/>`),
+      ]).join("");
+    }
+  }
+
+  // ---- a key place clicked on the world map: once its area's card has loaded, point at it on the area map ----
+  let pendingFocus = null;
+  function focusPlace(p) {
+    pendingFocus = p;
+    if (infoCard?.data) applyPendingFocus();
+  }
+  function applyPendingFocus() {
+    const p = pendingFocus;
+    pendingFocus = null;
+    const d = infoCard?.data;
+    if (!p || !d || infoCard.z.id == null) return;
+    let pk, i, at;
+    if (p.kind === "hnm" || p.kind === "pop") {
+      pk = "nm";
+      i = d.nm.findIndex((n) => n.n === p.name);
+      at = d.nm[i]?.at?.[0];
+    } else {
+      pk = "tp";
+      i = d.tp.findIndex((t) => t[0] === p.kind && t[1] === p.name);
+      at = d.tp[i] && d.tp[i][2] != null ? [d.tp[i][2]] : null;
+    }
+    if (i < 0 || !at) return;
+    if (!state.pts[pk]) {
+      state.pts = { ...state.pts, [pk]: true };
+      renderPointsUi();
+    }
+    card0SetFloor(at[0]);
+    $("miniMap")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setTimeout(() => {
+      const g = $("miniPts")?.querySelector(`.pt[data-pk="${pk}"][data-pi="${i}"]`);
+      if (!g) return;
+      if (hotPt) markHot(hotPt.pk, hotPt.i, false);
+      hotPt = { pk, i };
+      markHot(pk, i, true);
+      const r = g.getBoundingClientRect();
+      showPtTip(d, pk, i, $("info").getBoundingClientRect().left, r.top + r.height / 2, true);
+    }, 350);
   }
   // an exit of the info card's area that the route leaves through
   function isRouteExit(to) {
@@ -1019,8 +1156,11 @@ async function main() {
 
   function renderPointsUi() {
     const d = infoCard.data;
-    const counts = { exit: d.exits.length, nm: d.nm.length, q: d.npc.filter((n) => n.q).length, m: d.npc.filter((n) => n.m).length };
-    const label = { exit: "ptExit", nm: "ptNm", q: "ptQuest", m: "ptMission" };
+    const counts = {
+      exit: d.exits.length, tp: d.tp.filter((t) => t[2] != null).length, nm: d.nm.length,
+      mob: d.mobs.filter((m) => m.p?.length).length, q: d.npc.filter((n) => n.q).length, m: d.npc.filter((n) => n.m).length,
+    };
+    const label = { exit: "ptExit", tp: "ptTp", nm: "ptNm", mob: "ptMob", q: "ptQuest", m: "ptMission" };
     const box = $("ptFilters");
     box.innerHTML = `<span class="pt-show">${esc(tr("ptShow"))}</span>` + POINT_KINDS.filter((k) => counts[k]).map((k) =>
       `<button type="button" class="pt-f" data-pf="${k}" aria-pressed="${state.pts[k]}"><span class="pt-ico pt-${k}"></span>${esc(tr(label[k]))} <span class="count">${counts[k]}</span></button>`).join("");
@@ -1052,8 +1192,13 @@ async function main() {
   }
 
   // the details of one NM or NPC, in the page language
-  function pointDetail(d, pk, i) {
+  function pointDetail(d, pk, i, el) {
     const lang = L();
+    if (pk === "mob") return lib.ok ? lib.mobDetail(d.zone, i, el?.dataset.n ? Number(el.dataset.n) : null) : "";
+    if (pk === "tp") {
+      const tpr = d.tp[i];
+      return `<b>${esc(tpr[1])}</b><span class="tip-kind">${esc(tr(`k_${tpr[0]}`))}${tpr[5] ? ` · ${esc(tpr[5])}` : ""}</span>`;
+    }
     if (pk === "exit") {
       const e = d.exits[i];
       const to = byId.get(e[0]);
@@ -1084,8 +1229,16 @@ async function main() {
 
   // the details box: beside a mark or a list row, kept on screen
   const ptTip = $("ptTip");
-  function showPtTip(d, pk, i, x, y, leftOf = false) {
-    ptTip.innerHTML = pointDetail(d, pk, i);
+  function showPtTip(d, pk, i, x, y, leftOf = false, el = null) {
+    ptTip.innerHTML = pointDetail(d, pk, i, el);
+    placePtTip(x, y, leftOf);
+  }
+  // the details box with given content (the monster list of the card uses it too)
+  function showTipHtml(html, x, y, leftOf = false) {
+    ptTip.innerHTML = html;
+    placePtTip(x, y, leftOf);
+  }
+  function placePtTip(x, y, leftOf) {
     ptTip.hidden = false;
     const r = ptTip.getBoundingClientRect();
     const left = leftOf || x + 16 + r.width > window.innerWidth ? x - r.width - 16 : x + 16;
@@ -1117,7 +1270,7 @@ async function main() {
       return;
     }
     markHot(pk, i, true);
-    showPtTip(d, pk, i, x, y);
+    showPtTip(d, pk, i, x, y, false, el);
   }
   const card0SetFloor = (map) => {
     const idx = infoCard.floors.findIndex((f) => f.map === map);
@@ -1134,8 +1287,9 @@ async function main() {
     else if (hotPt && ev.pointerType !== "touch") leavePoint();
   });
   document.addEventListener("pointermove", (ev) => {
-    if (!hotPt || ptTip.hidden || !ev.target.closest?.(".pts .pt")) return;
-    showPtTip(dataFor(ev.target), hotPt.pk, hotPt.i, ev.clientX, ev.clientY);
+    const el = ev.target.closest?.(".pts .pt");
+    if (!hotPt || ptTip.hidden || !el) return;
+    showPtTip(dataFor(ev.target), hotPt.pk, hotPt.i, ev.clientX, ev.clientY, false, el);
   });
   document.addEventListener("focusin", (ev) => {
     const el = ev.target.closest?.("#ptLists li[data-pk]");
@@ -1194,12 +1348,11 @@ async function main() {
     document.body.classList.add("lb-open");
     lb.data = null;
     $("lbPts").innerHTML = "";
-    const exitRows = exitsData?.[z.id] || [];
-    if (pointsIndex?.[z.id] || exitRows.length) {
-      // the same marks as the card's map: NMs and NPCs (when the area has any) and its exits
-      (pointsIndex?.[z.id] ? loadPoints(z.id) : Promise.resolve(null)).then((d) => {
+    if (hasAreaData(z.id)) {
+      // the same marks as the card's map: NMs and NPCs, exits, monsters and teleports
+      loadAreaData(z.id).then((d) => {
         if (lb.zone !== z) return;
-        lb.data = { nm: [], npc: [], items: {}, quests: {}, missions: {}, ...(d || {}), exits: exitRows };
+        lb.data = d;
         lbImg.decode().catch(() => {}).then(drawLbPoints); // sized once the picture is laid out
       });
     }
@@ -1469,6 +1622,15 @@ async function main() {
 
   // ---- start ----
   const saved = loadSettings();
+  lib = setupMonsters({
+    raw: mobsData, zones, byId, viewer, mapEl, els, state, tr, esc, saved, paint, nameOf, layerOn, select, focusPlace,
+    flyToBox, saveSettings, setGroup: setGroupSaved, refreshGroup, lastGroup: () => lastGroup, hotMobs,
+    redrawPoints: () => {
+      drawMiniPoints();
+      if (lb.zone && lb.data) drawLbPoints();
+    },
+    ptTip: showTipHtml, hidePtTip,
+  });
   state.lang = pickLang(saved.lang, navigator.languages || [navigator.language]);
   if (saved.opacity) $("opacity").value = saved.opacity;
   mapEl.style.setProperty("--fill", $("opacity").value);

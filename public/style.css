@@ -570,3 +570,158 @@ body.lb-open .pt-tip { display: flex; }
 .arrive-ico { width: 12px; height: 12px; border-radius: 3px; background: #fff; border: 2px solid #16a34a; flex: none; }
 .arrival .link-btn { white-space: nowrap; }
 .pt-tip .arrive-line { color: #86efac; }
+
+/* ---------- 1.7.0: monster library, where to hunt, key places ---------- */
+/* how a monster checks at your level (widescan-like colours) */
+.con-tw { --con: #8b95a1; }
+.con-ep { --con: #67c6ff; }
+.con-dc { --con: #2f80ed; }
+.con-em { --con: #f8fafc; }
+.con-t { --con: #facc15; }
+.con-vt { --con: #fb923c; }
+.con-it { --con: #ef4444; }
+.con { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--con); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); margin-right: 5px; vertical-align: 0; }
+
+/* key places on the world map: a round badge with a picture, sized in screen pixels */
+.kp-layer, .mob-badges { position: absolute; left: 0; top: 0; }
+.kp-layer { pointer-events: none; }
+.kp {
+  --k: #f0c46a;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--k);
+  background: rgba(24, 21, 17, .9);
+  color: var(--k);
+  transform-origin: 0 0;
+  transform: scale(var(--inv)) translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, 0px));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .55);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 3;
+}
+.kp::after { content: ""; position: absolute; inset: -6px; }
+.kp:hover, .kp:focus-visible { background: var(--k); color: #18150f; outline: none; z-index: 7; }
+.kp.off { display: none; }
+.kp-ico { width: 18px; height: 18px; }
+.kp-hnm { --k: #f0c46a; width: 34px; height: 34px; border-width: 2.5px; box-shadow: 0 0 0 2px rgba(127, 29, 29, .85), 0 2px 8px rgba(0, 0, 0, .6); }
+.kp-hnm .kp-ico { width: 22px; height: 22px; }
+.kp-pop { --k: #e879f9; }
+.kp-home { --k: #7dd3fc; width: 24px; height: 24px; }
+.kp-guide { --k: #86efac; width: 24px; height: 24px; }
+.kp-crag { --k: #67e8f9; }
+.kp-maw { --k: #c4b5fd; width: 24px; height: 24px; }
+.kp-waypoint { --k: #5eead4; width: 24px; height: 24px; }
+.kp-tp .kp-ico { width: 15px; height: 15px; }
+#map[data-zoom="far"] .kp-tp, #map[data-zoom="far"] .kp-pop { display: none; }
+#map[data-zoom="far"] .kp { width: 20px; height: 20px; border-width: 1.5px; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
+#map[data-zoom="far"] .kp .kp-ico { width: 13px; height: 13px; }
+@media (max-width: 720px) {
+  #map[data-zoom="far"] .kp { width: 14px; height: 14px; }
+  #map[data-zoom="far"] .kp .kp-ico { width: 9px; height: 9px; }
+}
+#map.hide-other .kp, #map.mob-focus .kp:not(.kp-hnm) { opacity: .5; }
+.tip .kp-tip-pic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--k, var(--accent)); color: var(--k, var(--accent)); background: rgba(0, 0, 0, .35); margin-bottom: 2px; }
+.tip .kp-tip-pic .kp-ico { width: 26px; height: 26px; }
+
+/* the switches for them */
+.key-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 8px; }
+.kp-f { --k: #f0c46a; display: flex; align-items: center; gap: 7px; min-width: 0; padding: 4px 8px 4px 4px; border: 1px solid var(--panel-line); border-radius: 9px; background: rgba(255, 255, 255, .03); cursor: pointer; font-size: 12px; text-align: left; opacity: .55; }
+.kp-f[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--k) 14%, transparent); border-color: color-mix(in srgb, var(--k) 60%, transparent); }
+.kp-f:hover { opacity: 1; }
+.kp-sw { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--k); color: var(--k); background: rgba(0, 0, 0, .3); }
+.kp-sw .kp-ico { width: 15px; height: 15px; }
+.kp-f-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kp-f-pop { --k: #e879f9; }
+.kp-f-home { --k: #7dd3fc; }
+.kp-f-guide { --k: #86efac; }
+.kp-f-crag { --k: #67e8f9; }
+.kp-f-maw { --k: #c4b5fd; }
+.kp-f-waypoint { --k: #5eead4; }
+
+/* level inputs and selects in the panel */
+.lv-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; color: var(--ink-2); font-size: 13px; }
+.lv-row input[type="number"] { width: 52px; height: 30px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--panel-line); background: rgba(0, 0, 0, .3); color: var(--ink); font: inherit; }
+.lv-row select, .mob-tools select { height: 30px; min-width: 0; padding: 0 6px; border-radius: 7px; border: 1px solid var(--panel-line); background: #23201b; color: var(--ink); font: inherit; font-size: 12.5px; }
+.lv-row .seg { margin: 0 0 0 auto; }
+.lv-row .seg button { padding: 0 10px; }
+.lv-row .check { margin-right: auto; }
+.mob-tools input[type="search"] { width: 100%; height: 32px; margin-top: 6px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--panel-line); background: rgba(0, 0, 0, .3); color: var(--ink); font: inherit; }
+.hunt-tools .check { margin-top: 6px; }
+.mob-hint, .hunt-note { font-size: 11.5px; color: var(--ink-3); margin: 6px 0 0; }
+
+/* the library */
+.mob-list { margin-top: 6px; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; }
+.mob-row { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border: 0; border-radius: 7px; background: none; cursor: pointer; text-align: left; font-size: 13px; }
+.mob-row:hover, .mob-row:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
+.mob.open > .mob-row { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.mob-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mob-meta { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mob-ico { flex: none; width: 18px; height: 18px; color: var(--ink-2); vertical-align: -4px; }
+.mob-more { padding: 2px 6px 8px 30px; }
+.mob-facts { margin: 0 0 4px; font-size: 12px; color: var(--ink-2); }
+.mob-areas { list-style: none; margin: 0; padding: 0; }
+.mob-areas li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 1px 0; }
+.mob-areas .goto { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 12.5px; }
+.mob-areas .meta { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; }
+.mob-page { display: block; margin: 6px auto; font-size: 12.5px; }
+.mob-focus { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); font-size: 12.5px; }
+.mob-focus .mob-ico { color: var(--accent); }
+.mb { flex: none; display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; }
+.mb-ag { background: #b91c1c; color: #fff; }
+.mb-ln { background: #1d4ed8; color: #fff; }
+.mb-nm { background: #e11d48; color: #fff; }
+/* ecosystem tints for the pictures */
+.eco-amorph { color: #a3e635; } .eco-aquan { color: #38bdf8; } .eco-arcana { color: #f472b6; }
+.eco-archaic_machine { color: #cbd5e1; } .eco-beast { color: #f59e0b; } .eco-beastmen { color: #fb7185; }
+.eco-bird { color: #93c5fd; } .eco-demon { color: #c084fc; } .eco-dragon { color: #f97316; }
+.eco-elemental { color: #fde047; } .eco-empty { color: #a5b4fc; } .eco-humanoid { color: #fcd34d; }
+.eco-lizard { color: #4ade80; } .eco-luminian, .eco-luminion { color: #e0f2fe; } .eco-plantoid { color: #86efac; }
+.eco-undead { color: #d6d3d1; } .eco-vermin { color: #bef264; } .eco-voragean { color: #67e8f9; } .eco-other { color: var(--ink-2); }
+
+/* one monster on the world map: its areas stand out, the rest fade */
+#map.mob-focus .zone:not(.mob-in) { fill-opacity: calc(var(--fill) * .35); stroke-opacity: .35; }
+#map.mob-focus .zone.mob-in { fill-opacity: calc(var(--fill) + .25); stroke: #fff; stroke-width: calc(2.5px * var(--inv)); }
+#map.mob-focus .marker:not(.mob-in) { opacity: .3; }
+#map.mob-focus .marker.mob-in { outline: 3px solid #fff; }
+.mob-badges { pointer-events: none; }
+.mob-badge { position: absolute; transform-origin: 0 0; transform: scale(var(--inv)) translate(-50%, -150%); padding: 1px 7px; border-radius: 9px; background: var(--accent); color: #18150f; font: 700 12px/16px system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); white-space: nowrap; z-index: 6; }
+
+/* where to hunt */
+.hunt-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 440px; overflow-y: auto; overscroll-behavior: contain; }
+.hunt-list li { display: flex; gap: 8px; padding: 6px 4px; border-top: 1px solid rgba(255, 244, 220, .06); }
+.hunt-list li:first-child { border-top: 0; }
+.hunt-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--c); color: #111; font-weight: 700; font-size: 12px; }
+.hunt-body { min-width: 0; flex: 1; }
+.hunt-body .goto { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; }
+.hunt-prey { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: 12px; color: var(--ink-2); }
+.hunt-prey .meta { color: var(--ink-3); }
+.prey { white-space: nowrap; }
+.hunt-meta { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
+.hunt-danger { display: block; color: #fca5a5; }
+
+/* the info card: the area's monsters, and their marks on the area map */
+.mob-area { margin-top: 4px; }
+.mob-list-area ul { max-height: 320px; }
+.mob-list-area li { gap: 6px; }
+.mob-list-area li.sel { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.mob-list-area li.is-nm .nm { color: #fda4af; }
+.mob-list-area summary .count { margin-left: 4px; }
+.pt-mob > * { fill: var(--con, #f5efe2); stroke: #1c1a16; stroke-width: 0.35; }
+.pt-mob.aggro > * { stroke: #b91c1c; stroke-width: 0.45; }
+.pt-mob:hover > *, .pt-mob.hot > * { transform: scale(calc(var(--u) * 8)); }
+.pt-mob.mob-sel > * { stroke: var(--accent); stroke-width: 0.5; transform: scale(calc(var(--u) * 7)); }
+.pt-tp > * { fill: #7dd3fc; stroke: #0c2a3a; stroke-width: 0.3; }
+.pt-tp.tp-guide > * { fill: #86efac; stroke: #052e16; }
+.pt-tp.tp-crag > * { fill: #67e8f9; }
+.pt-tp.tp-maw > * { fill: #c4b5fd; stroke: #2e1065; }
+.pt-tp.tp-waypoint > * { fill: #5eead4; stroke: #042f2e; }
+.pt-ico.pt-mob { background: #f5efe2; border-color: #1c1a16; width: 8px; height: 8px; }
+.pt-ico.pt-tp { background: #7dd3fc; border-color: #0c2a3a; border-radius: 1px; transform: rotate(45deg) scale(.85); }
+.mob-spawn polygon { fill: rgba(240, 196, 106, .28); stroke: #f0c46a; stroke-width: calc(var(--u) * 1.6); stroke-linejoin: round; pointer-events: none; }
+.mob-spawn .spot { fill: #f0c46a; stroke: #1c1a16; stroke-width: calc(var(--u) * 1); r: calc(var(--u) * 3.2); pointer-events: none; }
+.pt-tip .mob-ico { width: 16px; height: 16px; vertical-align: -3px; }

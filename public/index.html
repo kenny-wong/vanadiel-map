@@ -15,7 +15,7 @@
   <section id="panel" class="panel" aria-label="Map controls">
     <div class="brand">
       <h1 data-i18n="title">Vana'diel Atlas</h1>
-      <span class="ver" id="version">v1.6.0</span>
+      <span class="ver" id="version">v1.7.0</span>
       <button id="panelToggle" class="icon-btn" aria-expanded="true" aria-controls="panelBody" data-i18n-title="panel" title="Show or hide the controls">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
@@ -77,6 +77,55 @@
         </div>
         <label class="slider"><span data-i18n="strength">Colour strength</span> <input type="range" id="opacity" min="0.1" max="0.8" step="0.05" value="0.38"></label>
       </section>
+
+      <section id="keyBox" class="key-places" hidden>
+        <h2 data-i18n="keyPlaces">Key places on the map</h2>
+        <div id="keyKinds" class="key-kinds" role="group" data-i18n-aria="keyPlaces" aria-label="Key places on the map"></div>
+      </section>
+
+      <details id="huntBox" class="list-box hunt-box" hidden>
+        <summary><span data-i18n="hunt">Where to hunt</span></summary>
+        <div class="hunt-tools">
+          <div class="lv-row">
+            <label for="huntLo" data-i18n="huntLevel">Your level</label>
+            <input id="huntLo" type="number" min="1" max="99" value="10" inputmode="numeric" data-i18n-aria="huntLevel" aria-label="Your level">
+            <span aria-hidden="true">&ndash;</span>
+            <input id="huntHi" type="number" min="1" max="99" value="15" inputmode="numeric" data-i18n-aria="huntLevel" aria-label="Your level">
+            <div id="huntMode" class="seg seg-sm" role="group">
+              <button type="button" data-hunt="solo" aria-pressed="true" data-i18n="huntSolo">Solo</button>
+              <button type="button" data-hunt="party" aria-pressed="false" data-i18n="huntParty">Party</button>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="huntMap"> <span data-i18n="huntOnMap">Colour the map by it</span></label>
+        </div>
+        <ol id="huntList" class="hunt-list"></ol>
+        <p class="note hunt-note" data-i18n="huntNote">Ranked by the experience each monster gives.</p>
+      </details>
+
+      <details id="mobBox" class="list-box mob-box" hidden>
+        <summary><span data-i18n="library">Monster library</span> <span id="mobCount" class="count"></span></summary>
+        <div class="mob-tools">
+          <input id="mobQuery" type="search" data-i18n-ph="mobQuery" placeholder="Monster or family" autocomplete="off" spellcheck="false" data-i18n-aria="mobQuery" aria-label="Monster or family">
+          <div class="lv-row">
+            <label for="mobLo" data-i18n="mobLevel">Level</label>
+            <input id="mobLo" type="number" min="1" max="99" placeholder="1" inputmode="numeric" data-i18n-aria="mobLevel" aria-label="Level">
+            <span aria-hidden="true">&ndash;</span>
+            <input id="mobHi" type="number" min="1" max="99" placeholder="99" inputmode="numeric" data-i18n-aria="mobLevel" aria-label="Level">
+            <select id="mobEco" data-i18n-aria="mobEcoAll" aria-label="All types"></select>
+          </div>
+          <div class="lv-row">
+            <label class="check"><input type="checkbox" id="mobAggro"> <span data-i18n="mobAggro">Aggressive only</span></label>
+            <select id="mobNm" data-i18n-aria="ptNm" aria-label="NMs">
+              <option value="both" data-i18n="nmBoth">With NMs</option>
+              <option value="hide" data-i18n="nmHide">No NMs</option>
+              <option value="only" data-i18n="nmOnly">Only NMs</option>
+            </select>
+          </div>
+          <p id="mobFocus" class="mob-focus" hidden></p>
+          <p class="note mob-hint" data-i18n="mobHint">Lv · spawns · areas.</p>
+        </div>
+        <div id="mobList" class="mob-list"></div>
+      </details>
 
       <details id="listBox" class="list-box">
         <summary><span data-i18n="allAreas">All areas</span> <span id="listCount" class="count"></span></summary>

@@ -31,6 +31,23 @@ area by the expansion that added it.
 - **NMs, quest NPCs and mission NPCs** on each area's in-game map (the info card's map and the large view): point
   at a mark, or a name in the lists under the map, for the details (level, family, how it spawns, drops; the quests
   and missions an NPC is part of). Switch each kind on or off. The world map's tooltip counts them per area.
+- **Monster library**: every monster of every area from the server's zone data (about 7,300 groups, 3,800 names):
+  search by name or family, filter by level, type (ecosystem), aggressive only, with or without NMs. Each entry
+  shows its picture (its type), level range, how many spawn and in how many areas, and what it detects you by.
+  Click one to see where it lives on the world map: its areas light up with the number that spawn in each.
+- **Monsters on the area maps**: each area's card lists its monsters (merged by name, level ranges, aggressive /
+  links badges). Point at one and its spawn spots and spawn areas light up on the area's map; the map also shows
+  every spawn as a dot (switch it off with the other marks), and teleports (home points, survival guides, crags,
+  maws, waypoints).
+- **Where to hunt**: give your level range and solo or party; the best areas are ranked by the experience their
+  monsters give at that level (the classic table XIFO uses), weighted for solo or party play and by how many there
+  are, with the best prey, how each checks (easy prey ... incredibly tough, coloured), the experience a kill,
+  and aggressive monsters well above you to watch out for. "Colour the map by it" colours every area by how good
+  it is. While it is open, monster dots on the area maps take the check colours too.
+- **Key places on the world map**, each switched on or off: HNMs and big NMs (Land Kings, 25,000+ HP or a long
+  window) and big pop NMs, with their family's picture, placed inside their area; home points, survival guides,
+  the Teleport crags, Cavernous Maws and waypoints (when zoomed in). Point at one for its details, click it to open
+  its area with the place marked on the area's map.
 - Drag the side panel's right edge, or the info card's left edge, to change its width (arrow keys on the edge too;
   double-click for the default). The info card starts wide enough for a readable area map.
 - The address bar keeps the view, the selected area and the filter, so a link opens the same map.
@@ -66,7 +83,13 @@ page still works, in English names only, with text in place of logos and no area
 python tools/extract_game.py            # about 4 minutes; --size 512 for smaller maps
 node tools/build-quest-npcs.js          # quest / mission NPCs from the server (writes tools/quest-npcs.json)
 python tools/extract_points.py          # about a minute: NMs and those NPCs placed on the maps (public/game/points/)
+python tools/extract_mobs.py            # about 5 minutes: the monster library, key places (public/game/mobs*)
 ```
+
+`extract_mobs.py` reads the server's `data/zones/*/mobs.yaml`, `regions.yaml` and `npcs.yaml` (with the modules'
+patches, as the server merges them), `data/ecosystems.yaml`, the era experience table and the Teleport spells'
+destinations; monster names come from the client, as you see them in game. It needs PyYAML and the XIFO kit's
+`build_mobdb_data.py` (its monster reader).
 
 The NMs come from the World monitor's `world_monitor/nm_data.json`; the quest and mission NPCs from the server's
 quest, mission and NPC scripts and `data/zones/*/npcs.yaml`. Each is put on the right floor of the area's map as the

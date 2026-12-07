@@ -1,7 +1,8 @@
 // Notorious monsters and quest / mission NPCs on an area's map: the words for their details, free of the DOM.
 // The data is game/points/<zone>.json (tools/extract_points.py); a place is [map, px, py, grid] on the 512 picture.
 
-export const POINT_KINDS = ["exit", "nm", "q", "m"];
+// exits, teleports (game/mobs/<zone>.json "tp"), NMs, monster spawns ("m"), quest NPCs, mission NPCs
+export const POINT_KINDS = ["exit", "tp", "nm", "mob", "q", "m"];
 
 const NM_KINDS = {
   king: { en: "Land King", ja: "ランドキング" },
@@ -127,11 +128,18 @@ export function pointKinds(p, isNm) {
   return [p.q?.length ? "q" : null, p.m?.length ? "m" : null].filter(Boolean);
 }
 
-// The places on one floor (map number) of the kinds that are switched on: [{ kind, i, x, y, grid, to? }].
-// data.exits: [[to, map, px, py, grid, kind], ...] (game/exits.json), drawn last so they sit on top.
+// The places on one floor (map number) of the kinds that are switched on: [{ kind, i, x, y, grid, to?, n?, tk? }].
+// data.mobs: [{ p: [[map, px, py, count, grid]], a: [[map, ring]] }] per monster row, drawn first (underneath);
+// data.tp: [[kind, name, map, px, py, grid]]; data.exits: [[to, map, px, py, grid, kind], ...] (game/exits.json),
+// drawn last so they sit on top.
 export function placesOn(data, map, on) {
   const out = [];
   if (!data) return out;
+  if (on.mob) {
+    (data.mobs || []).forEach((m, i) => {
+      for (const p of m.p || []) if (p[0] === map) out.push({ kind: "mob", i, x: p[1], y: p[2], n: p[3], grid: p[4] });
+    });
+  }
   if (on.nm) {
     (data.nm || []).forEach((nm, i) => {
       for (const at of nm.at || []) if (at[0] === map) out.push({ kind: "nm", i, x: at[1], y: at[2], grid: at[3] });
@@ -142,6 +150,11 @@ export function placesOn(data, map, on) {
     const kinds = pointKinds(n, false).filter((k) => on[k]);
     if (kinds.length) out.push({ kind: kinds.join(" "), i, x: n.at[1], y: n.at[2], grid: n.at[3] });
   });
+  if (on.tp) {
+    (data.tp || []).forEach((t, i) => {
+      if (t[2] === map) out.push({ kind: "tp", tk: t[0], i, x: t[3], y: t[4], grid: t[5] });
+    });
+  }
   if (on.exit) {
     (data.exits || []).forEach((e, i) => {
       if (e[1] === map) out.push({ kind: "exit", i, x: e[2], y: e[3], grid: e[4], to: e[0] });
