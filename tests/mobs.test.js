@@ -209,3 +209,16 @@ test("links to read more about a monster are built from its name", async () => {
   assert.equal(studyLinks("Lamie No.9 <x>")[1].url, "https://ffxiclopedia.fandom.com/wiki/Lamie_No.9_%3Cx%3E");
   assert.equal(studyLinks("King Arthro", "King_Arthro")[0].url, "https://www.bg-wiki.com/ffxi/King_Arthro");
 });
+
+test("a ring of cards turns away from a card fixed on the map beside it", async () => {
+  const { ringTurn, turned } = await import("../public/js/mobs.js");
+  const cards = [{ cx: 100, cy: 100, w: 50, h: 60 }];
+  const offsets = [[0, -40]]; // above the marker
+  assert.equal(ringTurn(cards, offsets, []), 0);
+  assert.equal(ringTurn(cards, offsets, [{ x: 300, y: 300, w: 50, h: 60 }]), 0); // nothing in the way
+  const turn = ringTurn(cards, offsets, [{ x: 80, y: 20, w: 50, h: 60 }]); // a card right above
+  assert.notEqual(turn, 0);
+  const [ox, oy] = turned(offsets[0], turn);
+  const x = 100 + ox - 25, y = 100 + oy - 30;
+  assert.ok(x >= 130 || x + 50 <= 80 || y >= 80 || y + 60 <= 20, "stands clear after the turn");
+});

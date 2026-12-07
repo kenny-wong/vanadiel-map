@@ -301,6 +301,32 @@ export function ringRadius(n, size, gap = 1.5) {
   return Math.max(Math.round(size * 0.9), Math.round((size * gap) / (2 * Math.sin(Math.PI / n))));
 }
 
+// A ring of cards round a marker can be turned so it stands clear of cards fixed on the map (an HNM at its exact
+// spot next door): the turn (radians) with the least overlap, the smallest turn first.
+// cards: [{ cx, cy, w, h }] (each card's centre with no offset), offsets: [[dx, dy]] as laid out, fixed: [{ x, y, w, h }].
+export const RING_TURNS = [0, 45, -45, 90, -90, 135, -135, 180].map((d) => (d * Math.PI) / 180);
+export const turned = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+export function ringTurn(cards, offsets, fixed, turns = RING_TURNS) {
+  let best = turns[0], least = Infinity;
+  for (const a of turns) {
+    let cost = 0;
+    cards.forEach((c, i) => {
+      const [ox, oy] = turned(offsets[i], a);
+      const x = c.cx + ox - c.w / 2, y = c.cy + oy - c.h / 2;
+      for (const f of fixed) {
+        const w = Math.min(x + c.w, f.x + f.w) - Math.max(x, f.x), h = Math.min(y + c.h, f.y + f.h) - Math.max(y, f.y);
+        if (w > 0 && h > 0) cost += w * h;
+      }
+    });
+    if (cost < least - 1) {
+      least = cost;
+      best = a;
+    }
+    if (least === 0) break;
+  }
+  return best;
+}
+
 // The strongest big NM of each group that has two or more (most HP, then the higher level): Map group -> place.
 // groupOf(place) names its group: its region (the strongest of the sky is Kirin, wherever in Tu'Lia it stands), or
 // its area.

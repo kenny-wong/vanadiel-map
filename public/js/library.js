@@ -3,7 +3,7 @@
 import {
   ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, conOf, detectsOf, ecoName, expandMobs, huntBand,
   fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets, ringRadius,
-  itemWords, strongestByGroup, studyLinks,
+  itemWords, ringTurn, strongestByGroup, studyLinks, turned,
 } from "./mobs.js";
 import { bbox } from "./catalog.js";
 import { declutter } from "./labels.js";
@@ -90,17 +90,54 @@ export function setupMonsters(ctx) {
   const ringOff = (p) => ringOffsets(ringN.get(p.zone), ringBig.has(p.zone) ? ringRadius(ringN.get(p.zone), state.kpSize) : 20)[p.ring];
   // the ring around an area's marker is shared by the key places that are switched on, evenly spread and wide
   // enough for the pictures to stand clear of one another
+  const ringNow = new Map(); // zone -> { list, offs, turn, big }: the ring as laid out (and turned, avoidRings)
+  const setRing = (g) => g.list.forEach((k, i) => {
+    const [dx, dy] = turned(g.offs[i], g.turn);
+    k.el.style.setProperty("--dx", `${Math.round(dx)}px`);
+    k.el.style.setProperty("--dy", `${Math.round(dy)}px`);
+  });
   function layoutRings() {
     const byRing = new Map();
     for (const k of kpEls) {
       if (k.p.ring == null || !state.kp[k.p.kind]) continue;
       (byRing.get(k.p.zone) || byRing.set(k.p.zone, []).get(k.p.zone)).push(k);
     }
-    for (const list of byRing.values()) {
-      const offs = ringOffsets(list.length, list.some((k) => isBig(k.p)) ? ringRadius(list.length, state.kpSize) : 20);
-      list.forEach((k, i) => {
-        k.el.style.setProperty("--dx", `${offs[i][0]}px`);
-        k.el.style.setProperty("--dy", `${offs[i][1]}px`);
+    ringNow.clear();
+    for (const [zone, list] of byRing) {
+      const big = list.some((k) => isBig(k.p));
+      const g = { list, big, offs: ringOffsets(list.length, big ? ringRadius(list.length, state.kpSize) : 20), turn: 0 };
+      ringNow.set(zone, g);
+      setRing(g);
+    }
+  }
+  // a ring of pictures that lands on a card fixed on the map (an HNM at its exact spot beside the marker) is turned
+  // to its clearest side; run with the names' declutter, after the view settles
+  function avoidRings() {
+    const onScreen = (r) => r.width && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+    const box = (r) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
+    const fixed = [];
+    for (const k of kpEls) {
+      if (!isBig(k.p) || k.p.ring != null || k.el.classList.contains("off")) continue;
+      const r = k.el.getBoundingClientRect();
+      if (onScreen(r)) fixed.push(box(r));
+    }
+    for (const g of ringNow.values()) {
+      if (!g.big) continue;
+      const shown = g.list.filter((k) => !k.el.classList.contains("off"));
+      const rects = g.list.map((k) => k.el.getBoundingClientRect());
+      if (!shown.length || !rects.some(onScreen)) continue;
+      const cards = rects.map((r, i) => {
+        const [ox, oy] = turned(g.offs[i], g.turn);
+        return { cx: r.left + r.width / 2 - ox, cy: r.top + r.height / 2 - oy, w: r.width, h: r.height };
+      });
+      const turn = fixed.length ? ringTurn(cards, g.offs, fixed) : 0;
+      if (turn !== g.turn) {
+        g.turn = turn;
+        setRing(g);
+      }
+      cards.forEach((c, i) => {
+        const [ox, oy] = turned(g.offs[i], g.turn);
+        if (c.w) fixed.push({ x: c.cx + ox - c.w / 2, y: c.cy + oy - c.h / 2, w: c.w, h: c.h });
       });
     }
   }
@@ -179,11 +216,13 @@ export function setupMonsters(ctx) {
   });
   $("keyBox").hidden = !places.length;
 
-  // shown when its kind is on and its area is on the map (teleports hide when zoomed far out, in the stylesheet)
+  // shown when its kind is on and its area's expansion is (teleports hide when zoomed far out, in the stylesheet).
+  // The Cities / Dungeons / other switches don't hide them: key places have their own switches, and half the HNMs
+  // (Serket in Garlaige Citadel...) live in dungeons.
   api.update = () => {
     for (const { p, el } of kpEls) {
       const z = byId.get(p.zone);
-      el.classList.toggle("off", !state.kp[p.kind] || !state.exps.has(z.exp) || !ctx.layerOn(z));
+      el.classList.toggle("off", !state.kp[p.kind] || !state.exps.has(z.exp));
     }
     layoutRings();
     api.declutterSoon?.();
@@ -194,6 +233,7 @@ export function setupMonsters(ctx) {
   // show only their picture (labels.js declutter, the same rule as the names on the map)
   let declutterTimer = 0;
   api.declutter = () => {
+    avoidRings();
     const cards = kpEls.filter(({ p, el }) => isBig(p) && !el.classList.contains("off"));
     for (const { el } of cards) el.classList.remove("no-name");
     const items = [];
