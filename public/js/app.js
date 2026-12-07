@@ -812,7 +812,7 @@ async function main() {
     const kp = lib.ok ? lib.kpAt(ev.target) : null;
     if (kp) {
       tip.hidden = true;
-      lib.kpClick(kp);
+      lib.kpClick(kp, ev.target.closest(".kp"));
       return;
     }
     const region = ev.target.closest?.(".lbl.region")?.dataset.region;
@@ -1740,6 +1740,8 @@ async function main() {
       search.select();
     } else if (ev.key === "Escape" && state.picking) {
       setPicking(false);
+    } else if (ev.key === "Escape" && !typing && lib.ok && lib.nmOpen()) {
+      lib.closeNm();
     } else if (ev.key === "Escape" && !typing) {
       select(null);
     }
@@ -1770,7 +1772,7 @@ async function main() {
   // ---- start ----
   const saved = loadSettings();
   lib = setupMonsters({
-    raw: mobsData, pics: picsData, zones, byId, viewer, mapEl, els, state, tr, esc, saved, paint, nameOf, layerOn, select, focusPlace,
+    raw: mobsData, pics: picsData, zones, byId, viewer, mapEl, els, state, tr, esc, saved, paint, nameOf, layerOn, select, focusPlace, loadPoints,
     flyToBox, saveSettings, setGroup: setGroupSaved, refreshGroup, lastGroup: () => lastGroup, hotMobs,
     redrawPoints: () => {
       drawMiniPoints();

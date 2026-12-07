@@ -54,9 +54,12 @@ area by the expansion that added it.
   and aggressive monsters well above you to watch out for. "Colour the map by it" colours every area by how good
   it is. While it is open, monster dots on the area maps take the check colours too.
 - **Key places on the world map**, each switched on or off: HNMs and big NMs (Land Kings, 25,000+ HP or a long
-  window) and big pop NMs, each shown as the monster itself (BG Wiki's picture of it, its family or its model, cut out
+  window) and big pop NMs (18,000+ HP, and the server's "legendary" ones such as the gods of Ru'Aun Gardens), each
+  shown as the monster itself (BG Wiki's picture of it, its family or its model, cut out
   of its backdrop) with a small name under it (red HNM tag); "Monster picture size" sets how big (50 px to start);
-  where they overlap, the one that matters more keeps its name;
+  where they overlap, the one that matters more keeps its name; the strongest of an area with several has a gold
+  star; a click pins a card with its level, HP, jobs, how it appears, behaviour and drops, and links to BG Wiki and
+  FFXIclopedia;
   home points, survival guides, the Teleport crags, Cavernous Maws and waypoints (when zoomed in). In the areas whose
   drawing is fitted to the game's coordinates (most outdoor areas, plus Behemoth's Dominion and Valley of Sorrows)
   each stands at its exact spawn spot, a pin's tip on it; elsewhere it is placed inside its area or around its

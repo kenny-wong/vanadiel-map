@@ -48,6 +48,15 @@ MODEL = re.compile(r"^[A-Za-z' -]+ \d+$")  # a model picture: "Wyrm 4", "Dragon 
 def cut_out(im):
     """(picture, cut): the monster cut out of a plain white or black backdrop (the backdrop made transparent and the
     picture trimmed to the monster), or the picture as it is when its edge is not a plain backdrop (a screenshot)."""
+    if im.mode == "RGBA":
+        # already cut out on the wiki: keep its own transparency (the colours under it are rubbish), and trim
+        a = np.asarray(im)[:, :, 3]
+        if (a < 16).mean() > 0.08:
+            box = im.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
+            if box:
+                x0, y0, x1, y1 = box
+                im = im.crop((max(0, x0 - 2), max(0, y0 - 2), min(im.width, x1 + 2), min(im.height, y1 + 2)))
+            return im, True
     rgb = np.asarray(im.convert("RGB")).astype(np.int16)
     lo, hi = rgb.min(2), rgb.max(2)
     for plain in (lo > 228, hi < 24):          # white, then black backdrop
@@ -181,9 +190,10 @@ def main():
         name = re.sub(r"[^a-z0-9]+", "-", f.split(":", 1)[1].rsplit(".", 1)[0].lower()).strip("-") + ".webp"
         out = GAME / "pics" / name
         raw = RAW / name.replace(".webp", ".png")
-        if not raw.exists():
+        # (raw pictures saved before 1.12.1 lost their transparency: those are fetched again)
+        if not raw.exists() or Image.open(raw).mode != "RGBA":
             RAW.mkdir(parents=True, exist_ok=True)
-            Image.open(io.BytesIO(get(urls[f]))).convert("RGB").save(raw)
+            Image.open(io.BytesIO(get(urls[f]))).convert("RGBA").save(raw)
             time.sleep(args.wait)
         if not out.exists() or out.stat().st_mtime < raw.stat().st_mtime:
             im, _ = cut_out(Image.open(raw))

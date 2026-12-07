@@ -42,17 +42,26 @@ CRAGS = {"HOLLA": "Teleport-Holla", "DEM": "Teleport-Dem", "MEA": "Teleport-Mea"
          "YHOAT": "Teleport-Yhoat", "VAHZL": "Teleport-Vahzl"}
 
 
+POP_HP = 18000   # a popped NM this strong is "big" (the four gods of the sky run from 19,000 to 25,000)
+
+
 def is_big_nm(nm):
-    """A notorious monster worth a mark on the world map: a Land King, 25,000 HP or more, a window of 18 hours or more
-    with 10,000 HP, or a window of two days or more. Only those out in the world."""
+    """A notorious monster worth a mark on the world map: a Land King, one of the server's "legendary" species (the
+    gods of Ru'Aun Gardens, Kirin, Simurgh...), 25,000 HP or more (18,000 when it is popped with items), a window of
+    18 hours or more with 10,000 HP, or a window of two days or more. Only those out in the world."""
     if nm.get("kind") not in OPEN_NM_KINDS or ((nm.get("lvl") or [0, 0])[-1] or 0) > 99:
         return False
     if nm.get("kind") == "king":
+        return True
+    species = nm.get("species")
+    if any(str(sp).startswith("legendary") for sp in (species if isinstance(species, list) else [species])):
         return True
     t = nm.get("time") or {}
     w = t.get("timer") or t.get("window")
     lo = (w[0] if isinstance(w, list) else w) or 0
     hp = nm.get("hp") or 0
+    if nm.get("kind") == "forcepop" and hp >= POP_HP:
+        return True
     return hp >= 25000 or (lo >= 64800 and hp >= 10000) or lo >= 172800
 
 

@@ -2,11 +2,12 @@
 // The words and sums are in mobs.js (DOM-free, tested); this wires them to the page. app.js passes what it shares.
 import {
   ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, conOf, detectsOf, ecoName, expandMobs, huntBand,
-  fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets,
+  fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets, ringRadius,
+  strongestByZone, studyLinks,
 } from "./mobs.js";
 import { bbox } from "./catalog.js";
 import { declutter } from "./labels.js";
-import { span } from "./points.js";
+import { dropText, nmKindName, span, spawnLines } from "./points.js";
 
 const PAGE = 80; // library entries drawn at a time
 const HUNT_KINDS = new Set(["field", "dungeon"]);
@@ -86,7 +87,26 @@ export function setupMonsters(ctx) {
     p.ring = i;
   }
   // the ring's radius follows the picture size
-  const ringOff = (p) => ringOffsets(ringN.get(p.zone), ringBig.has(p.zone) ? Math.round(state.kpSize * 0.75) : 20)[p.ring];
+  const ringOff = (p) => ringOffsets(ringN.get(p.zone), ringBig.has(p.zone) ? ringRadius(ringN.get(p.zone), state.kpSize) : 20)[p.ring];
+  // the ring around an area's marker is shared by the key places that are switched on, evenly spread and wide
+  // enough for the pictures to stand clear of one another
+  function layoutRings() {
+    const byRing = new Map();
+    for (const k of kpEls) {
+      if (k.p.ring == null || !state.kp[k.p.kind]) continue;
+      (byRing.get(k.p.zone) || byRing.set(k.p.zone, []).get(k.p.zone)).push(k);
+    }
+    for (const list of byRing.values()) {
+      const offs = ringOffsets(list.length, list.some((k) => isBig(k.p)) ? ringRadius(list.length, state.kpSize) : 20);
+      list.forEach((k, i) => {
+        k.el.style.setProperty("--dx", `${offs[i][0]}px`);
+        k.el.style.setProperty("--dy", `${offs[i][1]}px`);
+      });
+    }
+  }
+  // the strongest big NM of an area with several stands out (a star, a little larger, its name kept)
+  const topOf = strongestByZone(places);
+  const isTop = (p) => topOf.get(p.zone) === p;
   const kpIcon = (p) => (p.kind === "hnm" || p.kind === "pop" ? iconOf(...familyOf(p.sp)) : `k-${p.kind}`);
   // pictures of the big NMs (game/pics.json from tools/fetch_pics.py: BG Wiki's screenshots), by name
   // ("cut": the monster cut out of its backdrop, shown bare; "box": a screenshot, shown framed)
@@ -105,7 +125,7 @@ export function setupMonsters(ctx) {
     b.type = "button";
     const pic = isBig(p) ? picOf(p.name) : null;
     const look = !isBig(p) ? "" : pic ? (pic.cut ? " kp-card pic-cut" : " kp-card pic-box") : " kp-card pic-none";
-    b.className = `kp kp-${p.kind}${TP_KINDS.has(p.kind) ? " kp-tp" : ""}${p.exact ? " exact" : ""}${look}`;
+    b.className = `kp kp-${p.kind}${TP_KINDS.has(p.kind) ? " kp-tp" : ""}${p.exact ? " exact" : ""}${look}${isTop(p) ? " kp-top" : ""}`;
     b.dataset.kp = String(i);
     b.style.left = `${p.at[0]}px`;
     b.style.top = `${p.at[1]}px`;
@@ -127,12 +147,7 @@ export function setupMonsters(ctx) {
     mapEl.style.setProperty("--kp-s", `${px}px`);
     $("kpSize").value = String(px);
     $("kpSizeOut").textContent = `${px} px`;
-    for (const { p, el } of kpEls) {
-      if (p.ring == null || !ringBig.has(p.zone)) continue;
-      const [dx, dy] = ringOff(p);
-      el.style.setProperty("--dx", `${dx}px`);
-      el.style.setProperty("--dy", `${dy}px`);
-    }
+    if (kpEls.length) layoutRings();
     api.declutterSoon?.();
     if (save) ctx.saveSettings();
   }
@@ -163,6 +178,7 @@ export function setupMonsters(ctx) {
       const z = byId.get(p.zone);
       el.classList.toggle("off", !state.kp[p.kind] || !state.exps.has(z.exp) || !ctx.layerOn(z));
     }
+    layoutRings();
     api.declutterSoon?.();
     if (api.focus) drawFocus();
   };
@@ -177,7 +193,7 @@ export function setupMonsters(ctx) {
     cards.forEach(({ p, el }, i) => {
       const r = el.getBoundingClientRect();
       if (!r.width || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) return;
-      items.push({ key: i, x: r.left, y: r.top, w: r.width, h: r.height, prio: (p.kind === "hnm" ? 2 : 1) + (p.exact ? 0.5 : 0) });
+      items.push({ key: i, x: r.left, y: r.top, w: r.width, h: r.height, prio: (p.kind === "hnm" ? 2 : 1) + (p.exact ? 0.5 : 0) + (isTop(p) ? 3 : 0) + Math.min(0.4, (p.hp || 0) / 1e6) });
     });
     const shown = declutter(items, 2);
     for (const it of items) if (!shown.has(it.key)) cards[it.key].el.classList.add("no-name");
@@ -198,7 +214,8 @@ export function setupMonsters(ctx) {
       return (api.picHtml(p.name) || `<span class="kp-tip-pic kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`) + `<b>${esc(p.name)}</b>`
         + `<span class="tip-kind">${esc(tr(`k_${p.kind}`))} · ${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</span>`
         + (facts ? `<span class="tip-line">${esc(facts)}</span>` : "")
-        + `<span class="tip-kind">${esc(where)}</span>${spot}<span class="tip-kind">${esc(tr("kpClick"))}</span>`;
+        + (isTop(p) ? `<span class="tip-line nm-top">★ ${esc(tr("nmTop", { a: ctx.nameOf(z) }))}</span>` : "")
+        + `<span class="tip-kind">${esc(where)}</span>${spot}<span class="tip-kind">${esc(tr("kpClickNm"))}</span>`;
     }
     return `<span class="kp-tip-pic kp-${p.kind}">${icon(`k-${p.kind}`, "kp-ico")}</span><b>${esc(p.name)}</b>`
       + `<span class="tip-kind">${esc(tr(`k_${p.kind}`))}</span><span class="tip-kind">${esc(where)}</span><span class="tip-kind">${esc(tr("kpClick"))}</span>`;
@@ -209,9 +226,111 @@ export function setupMonsters(ctx) {
     return el ? places[Number(el.dataset.kp)] : null;
   };
   api.kpTip = kpTip;
-  api.kpClick = (p) => {
+  const openArea = (p) => {
     ctx.select(p.zone);
     ctx.focusPlace({ kind: p.kind, name: p.name });
+  };
+  // a click on a big NM pins a card with everything known about it; other key places open their area
+  api.kpClick = (p, el) => {
+    if (!isBig(p)) return openArea(p);
+    if (!nmCard.hidden && nmShown === p) return closeNm();
+    openNm(p, el);
+  };
+
+  // ======== the pinned card of a big NM ========
+  const nmCard = $("nmCard");
+  let nmShown = null;
+  function closeNm() {
+    nmCard.hidden = true;
+    nmShown = null;
+    for (const { el } of kpEls) el.classList.remove("pinned");
+  }
+  api.closeNm = closeNm;
+  api.nmOpen = () => !nmCard.hidden;
+  function placeNm(el) {
+    // beside the monster, kept between the side panel and the info card and on the screen
+    const r = el?.getBoundingClientRect() || { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 };
+    const w = nmCard.offsetWidth, h = nmCard.offsetHeight;
+    const panel = $("panel").getBoundingClientRect(), info = $("info").hidden ? null : $("info").getBoundingClientRect();
+    const minX = innerWidth > 720 && panel.width && panel.right > 0 ? panel.right + 8 : 8;
+    const maxX = (info && innerWidth > 720 ? info.left : innerWidth) - w - 8;
+    let x = r.right + 14;
+    if (x > maxX) x = r.left - w - 14;
+    x = Math.max(minX, Math.min(maxX, x));
+    const y = Math.max(8, Math.min(innerHeight - h - 8, r.top - 20));
+    nmCard.style.left = `${x}px`;
+    nmCard.style.top = `${y}px`;
+  }
+  function nmHtml(p, d) {
+    const z = byId.get(p.zone);
+    const [fam, eco] = familyOf(p.sp);
+    const nm = d?.nm?.find((n) => n.n === p.name) || null; // the NM's own record (how it appears, jobs, drops)
+    const row = rows.find((r) => r.zone === p.zone && r.name === p.name);
+    const pic = picOf(p.name);
+    const lv = p.lv ? `${p.lv[0]}${p.lv[1] !== p.lv[0] ? ` - ${p.lv[1]}` : ""}` : "";
+    const appears = [
+      ...(nm ? spawnLines(nm, d.items, L()) : []),
+      ...(!nm?.t?.window && !nm?.t?.timer && p.window ? [`⟳ ${span(p.window, L())}`] : []),
+      ...(nm?.how ? [nm.how] : []),
+    ];
+    const det = row ? detectsOf(row.flags).map((x) => tr(`d_${x}`)) : [];
+    const behave = row ? [isAggro(row) ? tr("aggressive") : tr("nmPassive"), row.flags & FLAG.link ? tr("linksTo") : "", det.length ? tr("detectsBy", { x: det.join(", ") }) : ""].filter(Boolean) : [];
+    const drops = (nm?.d || []).map((x) => dropText(x, d.items, L()));
+    const fact = (k, v) => (v ? `<dt>${esc(tr(k))}</dt><dd>${v}</dd>` : "");
+    const lines = (list) => list.map((l) => `<span>${esc(l)}</span>`).join("");
+    const page = ctx.pics?.nm?.[p.name];
+    const links = studyLinks(p.name, page?.[2] === "own" ? page[1] : null)
+      .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.site)}<span aria-hidden="true"> ↗</span></a>`).join("");
+    return `<header class="nm-head">
+        ${pic ? `<img class="nm-pic${pic.cut ? " pic-cut" : ""}" src="${pic.src}" alt="">` : `<span class="nm-pic nm-pic-none kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`}
+        <div class="nm-title">
+          <h3 id="nmName">${esc(p.name)}</h3>
+          <p class="nm-tags"><b class="nm-tag nm-tag-${p.kind}">${esc(tr(`k_${p.kind}`))}</b>${nm?.k ? ` ${esc(nmKindName(nm.k, L()))}` : ""}</p>
+          <p class="nm-tags">${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</p>
+          ${isTop(p) ? `<p class="nm-top">★ ${esc(tr("nmTop", { a: ctx.nameOf(z) }))}</p>` : ""}
+        </div>
+        <button type="button" class="nm-close" id="nmClose" aria-label="${esc(tr("nmClose"))}" title="${esc(tr("nmClose"))}">×</button>
+      </header>
+      <dl class="nm-facts">
+        ${fact("nmArea", `<button type="button" class="link-btn" id="nmGo">${esc(ctx.nameOf(z))}</button>${p.grid ? ` · ${esc(p.grid)}` : ""}<small>${esc(tr(p.exact ? "spotExact" : "spotNear"))}</small>`)}
+        ${fact("nmLevel", esc(lv))}
+        ${fact("nmHp", p.hp ? esc(Number(p.hp).toLocaleString()) : "")}
+        ${fact("nmJobs", nm?.j?.length ? esc(nm.j.map((j) => j.toUpperCase()).join(" / ")) : "")}
+        ${fact("nmAppears", appears.length ? lines(appears) : "")}
+        ${fact("nmBehave", behave.length ? lines(behave) : "")}
+        ${fact("nmDrops", drops.length ? `<span class="nm-drops">${lines(drops)}</span>` : "")}
+      </dl>
+      <div class="nm-actions">
+        <button type="button" class="nm-btn" id="nmMap">${esc(tr("nmShowMap"))}</button>
+        <button type="button" class="nm-btn" id="nmLib">${esc(tr("nmInLibrary"))}</button>
+      </div>
+      <p class="nm-links"><span>${esc(tr("nmStudy"))}</span>${links}</p>
+      <p class="nm-src">${esc(tr("nmSrc"))}</p>`;
+  }
+  function openNm(p, el) {
+    nmShown = p;
+    for (const k of kpEls) k.el.classList.toggle("pinned", k.p === p);
+    const draw = (d) => {
+      if (nmShown !== p) return;
+      nmCard.innerHTML = nmHtml(p, d);
+      nmCard.hidden = false;
+      $("nmClose").addEventListener("click", closeNm);
+      $("nmGo").addEventListener("click", () => openArea(p));
+      $("nmMap").addEventListener("click", () => openArea(p));
+      $("nmLib").addEventListener("click", () => {
+        $("mobBox").open = true;
+        $("mobQuery").value = p.name;
+        setFocus(p.name);
+        renderLibrary();
+        $("mobBox").scrollIntoView({ block: "nearest" });
+      });
+      placeNm(el);
+    };
+    draw(null); // at once with what the map knows, then with the area's own record (drops, how it appears)
+    Promise.resolve(ctx.loadPoints?.(p.zone)).then((d) => d && draw(d)).catch(() => {});
+  }
+  api.redrawNm = () => {
+    if (nmShown && !nmCard.hidden) openNm(nmShown, kpEls.find((k) => k.p === nmShown)?.el);
   };
 
   // ======== the monster library ========
@@ -475,6 +594,7 @@ export function setupMonsters(ctx) {
     el.hidden = false;
   };
   api.applyLanguage = () => {
+    api.redrawNm();
     picCredit();
     for (const { p, el } of kpEls) {
       const tag = el.querySelector(".kp-name b");

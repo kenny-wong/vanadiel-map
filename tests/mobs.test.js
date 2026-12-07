@@ -167,3 +167,38 @@ test("fitPoint puts a game position on the world map through an area's fit", () 
   assert.equal(fitPoint(fit, null, 2), null);
   assert.equal(fitPoint([1, 2, 3], 1, 2), null);
 });
+
+test("a ring of picture cards is wide enough for neighbours to stand clear", async () => {
+  const { ringRadius, ringOffsets } = await import("../public/js/mobs.js");
+  assert.equal(ringRadius(1, 50), 38);
+  for (const n of [2, 4, 7]) {
+    const offs = ringOffsets(n, ringRadius(n, 50));
+    const d = Math.hypot(offs[0][0] - offs[1][0], offs[0][1] - offs[1][1]);
+    assert.ok(d >= 50 * 1.4, `${n} cards: neighbours ${d.toFixed(0)} px apart`);
+  }
+});
+
+test("the strongest big NM of an area with several is picked by HP, then level", async () => {
+  const { strongestByZone } = await import("../public/js/mobs.js");
+  const places = [
+    { kind: "pop", zone: 33, name: "Jailer of Love", hp: 57000, lv: [90, 90] },
+    { kind: "pop", zone: 33, name: "Absolute Virtue", hp: 66000, lv: [92, 92] },
+    { kind: "hnm", zone: 5, name: "Alone", hp: 9000, lv: [70, 70] },
+    { kind: "home", zone: 33, name: "Home Point" },
+    { kind: "pop", zone: 7, name: "A", hp: 20000, lv: [80, 80] },
+    { kind: "pop", zone: 7, name: "B", hp: 20000, lv: [85, 85] },
+  ];
+  const top = strongestByZone(places);
+  assert.equal(top.get(33).name, "Absolute Virtue");
+  assert.equal(top.get(7).name, "B");
+  assert.equal(top.has(5), false); // a lone NM needs no mark
+});
+
+test("links to read more about a monster are built from its name", async () => {
+  const { studyLinks } = await import("../public/js/mobs.js");
+  const links = studyLinks("Jailer of Love");
+  assert.deepEqual(links.map((l) => l.site), ["BG Wiki", "FFXIclopedia"]);
+  assert.equal(links[0].url, "https://www.bg-wiki.com/ffxi/Jailer_of_Love");
+  assert.equal(studyLinks("Lamie No.9 <x>")[1].url, "https://ffxiclopedia.fandom.com/wiki/Lamie_No.9_%3Cx%3E");
+  assert.equal(studyLinks("King Arthro", "King_Arthro")[0].url, "https://www.bg-wiki.com/ffxi/King_Arthro");
+});

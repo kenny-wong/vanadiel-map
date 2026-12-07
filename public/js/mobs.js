@@ -294,6 +294,41 @@ export function ringOffsets(n, radius = 20) {
   });
 }
 
+// The radius (screen px) of a ring of n picture cards of the given size, wide enough that neighbours stand clear
+// of one another (gap: centre-to-centre distance in card sizes).
+export function ringRadius(n, size, gap = 1.5) {
+  if (n <= 1) return Math.round(size * 0.75);
+  return Math.max(Math.round(size * 0.9), Math.round((size * gap) / (2 * Math.sin(Math.PI / n))));
+}
+
+// The strongest big NM of each area that has two or more: Map zone -> place (most HP, then the higher level).
+export function strongestByZone(places) {
+  const groups = new Map();
+  for (const p of places) {
+    if (p.kind !== "hnm" && p.kind !== "pop") continue;
+    (groups.get(p.zone) || groups.set(p.zone, []).get(p.zone)).push(p);
+  }
+  const top = new Map();
+  for (const [zone, list] of groups) {
+    if (list.length < 2) continue;
+    const score = (p) => [p.hp || 0, p.lv?.[1] || 0];
+    top.set(zone, list.reduce((a, b) => {
+      const [ha, la] = score(a), [hb, lb] = score(b);
+      return hb > ha || (hb === ha && lb > la) ? b : a;
+    }));
+  }
+  return top;
+}
+
+// Where to read more about a monster: [{ site, url }] (BG Wiki, FFXIclopedia), by its name.
+export function studyLinks(name, page) {
+  const slug = (s) => encodeURIComponent(String(s).trim().replace(/ /g, "_")).replace(/%27/g, "'");
+  return [
+    { site: "BG Wiki", url: `https://www.bg-wiki.com/ffxi/${slug(page || name)}` },
+    { site: "FFXIclopedia", url: `https://ffxiclopedia.fandom.com/wiki/${slug(name)}` },
+  ];
+}
+
 // game/mobs.json keys -> [{ kind, zone, name, x, z, grid, sp?, lv?, hp?, window? }].
 export function keyPlaces(raw) {
   return (raw?.keys || []).map((k) => (k[0] === "tp"
