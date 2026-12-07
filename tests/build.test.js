@@ -118,7 +118,7 @@ test("tools/map-fits.json: every fit is a known area with sane numbers", () => {
   assert.ok(m.size >= 30, `only ${m.size} fits`);
   for (const [id, [ax, bx, az, bz]] of m) {
     assert.ok(areas.has(id), `fit for unknown area ${id}`);
-    assert.ok(ax > 0.2 && ax < 0.35 && Math.abs(az + ax) < 1e-9, `area ${id}: scale ${ax}, ${az}`);
+    assert.ok(ax > 0.2 && ax < 0.4 && Math.abs(az + ax) < 1e-9, `area ${id}: scale ${ax}, ${az}`);
     assert.ok(bx > 0 && bx < 14400 && bz > 0 && bz < 6000, `area ${id}: offset ${bx}, ${bz}`);
   }
 });
@@ -129,4 +129,15 @@ test("the catalogue keeps each area's ways out in game coordinates, with where a
   const out = buildCatalog(areas, {}, { shapes: {} }, [], { exits });
   assert.deepEqual(out.zones.find((z) => z.id === 100).gates, [[101, 10, 20, "walk", 30, 40]]);
   assert.deepEqual(out.zones.find((z) => z.id === 101).gates, [[100, 5, 6, "boat"]]);
+});
+
+test("hand-checked fits: neighbours that share game coordinates line up, and Valkurm's exit to Konschtat is on the road", () => {
+  const m = fitsByZone(JSON.parse(readFileSync(new URL("../tools/map-fits.json", import.meta.url), "utf8")));
+  const at = (id, x, z) => { const [ax, bx, az, bz] = m.get(id); return [ax * x + bx, az * z + bz]; };
+  // West and East Ronfaure share coordinates: their zone line at (-11.7, 140) / (-30, 140) is the same place
+  const [wx, wy] = at(100, -11.7, 140), [ex, ey] = at(101, -30, 140);
+  assert.ok(Math.hypot(wx - ex, wy - ey) < 12, `Ronfaure line ${wx},${wy} vs ${ex},${ey}`);
+  // Valkurm's zone line to Konschtat ends the drawn road at the bottom of the east lobe (about 7737, 3263)
+  const [vx, vy] = at(103, 919.2, -440);
+  assert.ok(Math.hypot(vx - 7735, vy - 3264) < 12, `Valkurm exit at ${vx},${vy}`);
 });

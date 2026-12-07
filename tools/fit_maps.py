@@ -1,8 +1,10 @@
 """Fit each area drawn on the base map to the game's coordinates, so a spot in the game (an HNM's spawn point, a home
 point) can be put exactly where it is on the world map.
 
-The base map's areas are the in-game maps traced at a few scales (most at 0.2915 world pixels per game unit, the San
-d'Oria side nearer 0.26: fitting the areas freely, the good fits agree on these), north up. So the scale is taken from a
+The base map's areas are the in-game maps traced north up, most at 0.2915 world pixels per game unit (a few dungeons
+and Ghelsba Outpost at other scales). The search below can lock onto a wrong scale near 0.25 (Valkurm, Ronfaure, La
+Theine... were wrong that way until 1.9.1), so check the review pictures: put the exits on (links.json) and see that they
+end on the drawn roads; correct fits go in "manual". So the scale is taken from a
 short list and refined a little, and the offset is searched. For each area this lays the outline of the
 in-game map (its dark ink near the edge of the walkable ground, the ground read from the server's navmesh) over the
 world map's ink, and keeps the offset where the lines meet best (a chamfer match, a full search then a small refine).
@@ -188,7 +190,7 @@ def main():
     areas = {a["id"]: a for a in json.loads((ROOT / "tools" / "areas.json").read_text(encoding="utf-8"))}
     navs = {norm(p.stem): p for p in (Path(args.server) / "navmeshes").glob("*.nav")}
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
-    keep = {k: old.get(k, d) for k, d in (("reject", []), ("manual", {}), ("marker", []))}
+    keep = {k: old.get(k, d) for k, d in (("reject", []), ("manual", {}), ("manual_note", ""), ("marker", []))}
     fits = dict(old.get("fits", {}))
     zids = [int(z) for z in args.zones.split(",")] if args.zones else \
         sorted({int(z) for z in shapes} | set(keep["marker"]))
