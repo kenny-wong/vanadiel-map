@@ -46,7 +46,9 @@ export function setupMonsters(ctx) {
     const lv = (v, d) => (Number.isFinite(Number(v)) ? Math.max(1, Math.min(99, Math.round(Number(v)))) : d);
     state.hunt = { lo: lv(saved.hunt.lo, 10), hi: lv(saved.hunt.hi, 15), mode: saved.hunt.mode === "party" ? "party" : "solo" };
   }
-  api.settings = () => ({ kp: state.kp, hunt: state.hunt });
+  // how big the big NMs' pictures are on the world map (px, the slider in Key places)
+  state.kpSize = Number.isFinite(Number(saved.kpSize)) ? Math.max(24, Math.min(80, Math.round(Number(saved.kpSize)))) : 50;
+  api.settings = () => ({ kp: state.kp, hunt: state.hunt, kpSize: state.kpSize });
 
   // ---- how a monster checks at the hunting level (only while the hunting box is open or colours the map) ----
   const huntActive = () => $("huntBox").open || state.group === "hunt";
@@ -81,8 +83,10 @@ export function setupMonsters(ctx) {
     const i = ringI.get(p.zone) || 0;
     ringI.set(p.zone, i + 1);
     p.at = z.at;
-    p.off = ringOffsets(ringN.get(p.zone), ringBig.has(p.zone) ? 52 : 20)[i];
+    p.ring = i;
   }
+  // the ring's radius follows the picture size
+  const ringOff = (p) => ringOffsets(ringN.get(p.zone), ringBig.has(p.zone) ? Math.round(state.kpSize * 0.75) : 20)[p.ring];
   const kpIcon = (p) => (p.kind === "hnm" || p.kind === "pop" ? iconOf(...familyOf(p.sp)) : `k-${p.kind}`);
   // pictures of the big NMs (game/pics.json from tools/fetch_pics.py: BG Wiki's screenshots), by name
   // ("cut": the monster cut out of its backdrop, shown bare; "box": a screenshot, shown framed)
@@ -105,9 +109,10 @@ export function setupMonsters(ctx) {
     b.dataset.kp = String(i);
     b.style.left = `${p.at[0]}px`;
     b.style.top = `${p.at[1]}px`;
-    if (p.off) {
-      b.style.setProperty("--dx", `${p.off[0]}px`);
-      b.style.setProperty("--dy", `${p.off[1]}px`);
+    if (p.ring != null) {
+      const [dx, dy] = ringOff(p);
+      b.style.setProperty("--dx", `${dx}px`);
+      b.style.setProperty("--dy", `${dy}px`);
     }
     const face = pic ? `<img class="kp-pic" src="${pic.src}" alt="" loading="lazy" draggable="false">` : `<span class="kp-face">${icon(kpIcon(p), "kp-ico")}</span>`;
     b.innerHTML = isBig(p) ? `${face}<span class="kp-name"><b>${esc(tr(`kpTag_${p.kind}`))}</b>${esc(p.name)}</span>` : icon(kpIcon(p), "kp-ico");
@@ -115,6 +120,24 @@ export function setupMonsters(ctx) {
     kpLayer.append(b);
     kpEls.push({ p, el: b });
   });
+
+  // the picture size slider
+  function setKpSize(px, save) {
+    state.kpSize = px;
+    mapEl.style.setProperty("--kp-s", `${px}px`);
+    $("kpSize").value = String(px);
+    $("kpSizeOut").textContent = `${px} px`;
+    for (const { p, el } of kpEls) {
+      if (p.ring == null || !ringBig.has(p.zone)) continue;
+      const [dx, dy] = ringOff(p);
+      el.style.setProperty("--dx", `${dx}px`);
+      el.style.setProperty("--dy", `${dy}px`);
+    }
+    api.declutterSoon?.();
+    if (save) ctx.saveSettings();
+  }
+  $("kpSize").addEventListener("input", () => setKpSize(Number($("kpSize").value), true));
+  setKpSize(state.kpSize, false);
 
   // the switches: one per kind there is, with how many
   const kindCount = Object.fromEntries(KEY_KINDS.map((k) => [k, places.filter((p) => p.kind === k).length]));

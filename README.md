@@ -46,7 +46,8 @@ area by the expansion that added it.
   it is. While it is open, monster dots on the area maps take the check colours too.
 - **Key places on the world map**, each switched on or off: HNMs and big NMs (Land Kings, 25,000+ HP or a long
   window) and big pop NMs, each shown as the monster itself (BG Wiki's picture of it, its family or its model, cut out
-  of its backdrop) with a red HNM tag and its name; where cards overlap, the one that matters more keeps its name;
+  of its backdrop) with a small name under it (red HNM tag); "Monster picture size" sets how big (50 px to start);
+  where they overlap, the one that matters more keeps its name;
   home points, survival guides, the Teleport crags, Cavernous Maws and waypoints (when zoomed in). In the areas whose
   drawing is fitted to the game's coordinates (most outdoor areas, plus Behemoth's Dominion and Valley of Sorrows)
   each stands at its exact spawn spot, a pin's tip on it; elsewhere it is placed inside its area or around its

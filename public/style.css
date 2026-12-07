@@ -726,14 +726,15 @@ body.lb-open .pt-tip { display: flex; }
 .mob-spawn .spot { fill: #f0c46a; stroke: #1c1a16; stroke-width: calc(var(--u) * 1); r: calc(var(--u) * 3.2); pointer-events: none; }
 .pt-tip .mob-ico { width: 16px; height: 16px; vertical-align: -3px; }
 
-/* ---- 1.8.0: big NMs as picture cards (the monster, its name), at their spawn spot ---- */
+/* ---- 1.8.3: big NMs as the cut-out monster with a small name under it (--kp-s: the picture size, a slider) ---- */
+#map { --kp-s: 50px; }
 .kp.kp-card {
+  --sz: var(--kp-s);
   width: auto;
   height: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -743,77 +744,64 @@ body.lb-open .pt-tip { display: flex; }
   z-index: 4;
 }
 .kp.kp-card:hover, .kp.kp-card:focus-visible { background: none; box-shadow: none; z-index: 8; }
-.kp-card .kp-pic { display: block; pointer-events: none; user-select: none; transition: transform .12s; transform-origin: 50% 100%; }
+.kp-card .kp-pic { display: block; width: var(--sz); height: var(--sz); object-fit: contain; object-position: 50% 100%; pointer-events: none; user-select: none; transition: transform .12s; transform-origin: 50% 100%; }
 /* cut out of its backdrop: the monster itself, outlined so it stands off the map */
-.pic-cut .kp-pic {
-  width: 76px;
-  height: 64px;
-  object-fit: contain;
-  object-position: 50% 100%;
-  filter: drop-shadow(0 0 1px #1b140b) drop-shadow(0 0 1px #1b140b) drop-shadow(0 0 2px rgba(255, 236, 190, .9)) drop-shadow(0 4px 4px rgba(0, 0, 0, .55));
-}
-.kp-hnm.pic-cut .kp-pic { width: 92px; height: 76px; }
-/* a screenshot: framed in the kind's colour */
-.pic-box .kp-pic { width: 84px; height: 58px; object-fit: cover; border-radius: 7px; border: 2.5px solid var(--k); box-shadow: 0 3px 8px rgba(0, 0, 0, .6); }
-.pic-none .kp-face { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--k); background: rgba(24, 21, 17, .92); box-shadow: 0 2px 6px rgba(0, 0, 0, .55); }
-.pic-none .kp-face .kp-ico { width: 26px; height: 26px; }
+.pic-cut .kp-pic { filter: drop-shadow(0 0 .8px #1b140b) drop-shadow(0 0 .8px #1b140b) drop-shadow(0 0 1.5px rgba(255, 236, 190, .95)) drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
+/* a screenshot: a thin frame in the kind's colour */
+.pic-box .kp-pic { object-fit: cover; border-radius: 4px; border: 1.5px solid var(--k); box-shadow: 0 2px 5px rgba(0, 0, 0, .55); }
+.pic-none .kp-face { display: grid; place-items: center; width: calc(var(--sz) * .8); height: calc(var(--sz) * .8); border-radius: 50%; border: 2px solid var(--k); background: rgba(24, 21, 17, .92); box-shadow: 0 2px 6px rgba(0, 0, 0, .55); }
+.pic-none .kp-face .kp-ico { width: 60%; height: 60%; }
 .kp-card:hover .kp-pic, .kp-card:focus-visible .kp-pic { transform: scale(1.15); }
 .kp-name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 150px;
-  padding: 1px 7px 1px 2px;
-  border: 1.5px solid var(--k);
+  display: block;
+  margin-top: -2px;
+  max-width: calc(var(--sz) * 2.6);
+  padding: 0 calc(var(--sz) * .09);
+  border: 1px solid var(--k);
   border-radius: 999px;
-  background: rgba(24, 21, 17, .92);
+  background: rgba(24, 21, 17, .9);
   color: #fff3d6;
-  font-size: 11.5px;
+  font-size: max(9px, calc(var(--sz) * .24));
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .5);
 }
-.kp-name b { flex: none; padding: 0 5px; border-radius: 999px; background: var(--k); color: #2a0f0f; font-size: 9.5px; letter-spacing: .04em; }
+.kp-name b { margin-right: .3em; color: #ff8a8a; }
+.kp-pop .kp-name b { color: #f0abfc; }
 .kp-hnm .kp-name { --k: #f0c46a; }
-.kp-hnm .kp-name b { background: #b91c1c; color: #fff3d6; }
 .kp-card:hover .kp-name, .kp-card:focus-visible .kp-name { background: var(--k); color: #18150f; }
-.kp-card:hover .kp-name b { background: #18150f; color: var(--k); }
-/* at its exact spot: the card stands above the spot, its tail's tip on it */
-.kp.exact { transform: scale(var(--inv)) translate(-50%, calc(-100% - 8px)) translate(var(--dx, 0px), var(--dy, 0px)); }
+.kp-card:hover .kp-name b { color: #7f1d1d; }
+.kp-card.no-name { z-index: 3; }
+.kp-card.no-name .kp-name { display: none; }
+.kp-card.no-name:hover .kp-name { display: block; }
+/* at its exact spot: the monster stands just above the spot, a red dot on the spot */
+.kp.exact { transform: scale(var(--inv)) translate(-50%, -100%) translate(var(--dx, 0px), calc(var(--dy, 0px) - 8px)); }
 .kp.exact::before {
   content: "";
   position: absolute;
   left: 50%;
-  top: 100%;
-  margin-left: -6px;
-  border: 6px solid transparent;
-  border-top: 9px solid var(--k);
-  border-bottom: 0;
-  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .6));
+  bottom: -9px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: #b91c1c;
+  box-shadow: 0 0 0 1.5px #fff3d6, 0 1px 3px rgba(0, 0, 0, .6);
 }
-/* zoomed far out: smaller pictures, no names (the tooltip has them) */
-#map[data-zoom="far"] .kp.kp-card { width: auto; height: auto; border: 0; box-shadow: none; }
+.kp.exact:not(.kp-card)::before { bottom: -8px; }
+/* zoomed far out: two thirds of the size, no names (the tooltip has them) */
+#map[data-zoom="far"] .kp.kp-card { --sz: calc(var(--kp-s) * .68); width: auto; height: auto; border: 0; box-shadow: none; }
 #map[data-zoom="far"] .kp-card .kp-name { display: none; }
-#map[data-zoom="far"] .pic-cut .kp-pic { width: 46px; height: 40px; }
-#map[data-zoom="far"] .pic-box .kp-pic { width: 46px; height: 32px; border-width: 2px; border-radius: 5px; }
-#map[data-zoom="far"] .pic-none .kp-face { width: 26px; height: 26px; }
-#map[data-zoom="far"] .pic-none .kp-face .kp-ico { width: 15px; height: 15px; }
-#map[data-zoom="far"] .kp.exact { transform: scale(var(--inv)) translate(-50%, calc(-100% - 5px)); }
-#map[data-zoom="far"] .kp.exact::before { margin-left: -4px; border-width: 4px; border-top-width: 6px; border-bottom: 0; }
+#map[data-zoom="far"] .kp.exact { transform: scale(var(--inv)) translate(-50%, -100%) translate(0, -6px); }
+#map[data-zoom="far"] .kp.exact::before { bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; }
 @media (max-width: 720px) {
-  #map[data-zoom="far"] .pic-cut .kp-pic { width: 32px; height: 28px; }
-  #map[data-zoom="far"] .pic-box .kp-pic { width: 32px; height: 22px; }
-  .kp-hnm.pic-cut .kp-pic { width: 72px; height: 60px; }
-  .kp-name { font-size: 10.5px; }
+  #map[data-zoom="far"] .kp.kp-card { --sz: calc(var(--kp-s) * .5); }
 }
 .tip .tip-pic { display: block; width: 150px; max-width: 100%; height: 100px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .18); margin-bottom: 2px; }
 .tip .tip-pic.pic-cut { width: 170px; height: 120px; object-fit: contain; border: 0; border-radius: 0; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .6)); }
 .tip .tip-src { display: block; font-size: 10px; opacity: .6; margin-bottom: 4px; }
 .credit a { color: inherit; }
-.kp-card.no-name { z-index: 3; }
-.kp-card.no-name .kp-name { display: none; }
-.kp-card.no-name:hover .kp-name { display: flex; }
-#map[data-zoom="far"] .pic-cut .kp-pic { filter: drop-shadow(0 0 1px #f0c46a) drop-shadow(0 0 1px #f0c46a) drop-shadow(0 0 1px #7f1d1d) drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+.kp-size { margin-top: 8px; }
+.kp-size output { color: var(--accent); font-variant-numeric: tabular-nums; }

@@ -15,7 +15,7 @@
   <section id="panel" class="panel" aria-label="Map controls">
     <div class="brand">
       <h1 data-i18n="title">Vana'diel Atlas</h1>
-      <span class="ver" id="version">v1.8.2</span>
+      <span class="ver" id="version">v1.8.3</span>
       <button id="panelToggle" class="icon-btn" aria-expanded="true" aria-controls="panelBody" data-i18n-title="panel" title="Show or hide the controls">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
@@ -81,6 +81,8 @@
       <section id="keyBox" class="key-places" hidden>
         <h2 data-i18n="keyPlaces">Key places on the map</h2>
         <div id="keyKinds" class="key-kinds" role="group" data-i18n-aria="keyPlaces" aria-label="Key places on the map"></div>
+        <label class="slider kp-size"><span data-i18n="kpSize">Monster picture size</span> <output id="kpSizeOut">50 px</output>
+          <input type="range" id="kpSize" min="24" max="80" step="2" value="50"></label>
       </section>
 
       <details id="huntBox" class="list-box hunt-box" hidden>

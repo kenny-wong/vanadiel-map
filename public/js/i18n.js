@@ -136,6 +136,7 @@ export const STRINGS = {
   k_hnm: { en: "HNM / big NM", ja: "HNM・大型NM" },
   k_pop: { en: "Pop NM", ja: "トリガーNM" },
   kpTag_hnm: { en: "HNM", ja: "HNM" },
+  kpSize: { en: "Monster picture size", ja: "モンスター画像の大きさ" },
   kpTag_pop: { en: "NM", ja: "NM" },
   k_home: { en: "Home point", ja: "ホームポイント" },
   k_guide: { en: "Survival guide", ja: "サバイバルガイド" },
