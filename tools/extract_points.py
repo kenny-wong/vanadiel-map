@@ -59,13 +59,17 @@ def load_nms(server=None):
 ATLAS_EXP = {"orig": "original", "rotz": "zilart", "acp": "wotg", "amk": "wotg", "asa": "wotg"}
 
 
-def nm_era(nm, zones):
+def nm_era(nm, zones, area_exp=None):
     """The expansion an NM counts under, worked out as the World monitor's NM list does (world_monitor_nms
     catalogue()): the content its monster is tagged with, else its area's expansion; an NM that a version update added
     later (Vrtra and the wyrms in 2004, the kings, Dynamis, ZNMs...) counts under the newest full expansion out on that
-    date. zones is nm_data.json's "zones". Returns the atlas's key."""
+    date. zones is nm_data.json's "zones". area_exp is the atlas's own expansion for the NM's area (tools/areas.json,
+    from BG Wiki): it is used over the monitor's, which dates whole groups of areas Original (Yuhtunga Jungle,
+    Yhoator Jungle and Sea Serpent Grotto, the Elshimo islands of Zilart; Korroloka Tunnel...). Returns the atlas's
+    key."""
     import world_monitor_nms as wmn  # noqa: E402  (the monitor's folder is on sys.path)
-    area = wmn.EXPANSION_ID.get((zones.get(str(nm["zone"])) or {}).get("exp"), "orig")
+    area = ({v: k for k, v in ATLAS_EXP.items() if k in ("orig", "rotz")}.get(area_exp, area_exp) if area_exp
+            else wmn.EXPANSION_ID.get((zones.get(str(nm["zone"])) or {}).get("exp"), "orig"))
     own = nm.get("content") in wmn.CONTENT_TAGS
     era = nm["content"] if own else area
     added = wmn.added_by_update(nm, wmn.nm_key(nm), own)

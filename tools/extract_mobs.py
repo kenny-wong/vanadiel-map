@@ -298,6 +298,7 @@ def main():
     areas = json.loads((ROOT / "tools" / "areas.json").read_text(encoding="utf-8"))
     wanted = {a["id"] for a in areas if not a.get("skip")}
     area_kind = {a["id"]: a.get("kind") for a in areas}
+    area_exp = {a["id"]: a.get("expansion") for a in areas if not a.get("skip")}
     folders = zone_folders(server)
     crag_at = crags(server)
     species = species_info(mobdb.load_merged(server, ["ecosystems.yaml"]))
@@ -440,7 +441,7 @@ def main():
             # and the expansion the NM counts under (the World monitor's rule: Vrtra is Promathia, not Original)
             keys_out.append([kind, zid, sp, nm["name"], None if cx is None else round(cx), None if cz is None else round(cz),
                              (p[3] if p else ""), nm.get("lvl"), nm.get("hp"), t.get("timer") or t.get("window"),
-                             1 if nm.get("lesser") else 0, nm.get("vw") or 0, xp.nm_era(nm, nm_zones)])
+                             1 if nm.get("lesser") else 0, nm.get("vw") or 0, xp.nm_era(nm, nm_zones, area_exp.get(zid))])
 
         # the area's extent in game units (from where its monsters and NPCs stand), to place key places inside its
         # outline on the world map
