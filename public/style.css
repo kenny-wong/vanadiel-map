@@ -450,3 +450,45 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 @media (max-width: 720px) { .panel-resize { display: none; } }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 .exps { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); } /* more columns in a widened panel */
+
+/* ---------- 1.4.0: NMs and quest / mission NPCs on the area maps ---------- */
+.mini-map { position: relative; }
+.pts { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --u: 1; }
+.pt { pointer-events: visiblePainted; cursor: help; }
+.pt > * { transform: scale(calc(var(--u) * 5.5)); stroke: #fff; stroke-width: 0.32; paint-order: stroke; }
+.pt-nm > * { fill: #e11d48; stroke: #fff; }
+.pt-q > * { fill: #f5b301; stroke: #3b2a00; }
+.pt-m > * { fill: #2f7de1; stroke: #fff; }
+.pt-q.pt-m > * { fill: #f5b301; stroke: #2f7de1; stroke-width: 0.45; }
+.pt:hover > *, .pt.hot > * { transform: scale(calc(var(--u) * 8.5)); stroke: #111; stroke-width: 0.25; }
+.pt.hot { filter: drop-shadow(0 0 2px #fff); }
+.pt-ico { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fff; vertical-align: -1px; margin-right: 6px; }
+.pt-ico.pt-nm { background: #e11d48; border-radius: 1px; transform: rotate(45deg) scale(.85); }
+.pt-ico.pt-q { background: #f5b301; border-color: #3b2a00; }
+.pt-ico.pt-m { background: #2f7de1; }
+
+.pt-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 6px; }
+.pt-show { color: var(--ink-3); font-size: 12px; margin-right: 2px; }
+.pt-f { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid var(--panel-line); border-radius: 8px; background: rgba(255, 255, 255, .04); cursor: pointer; font-size: 12px; opacity: .55; }
+.pt-f[aria-pressed="true"] { opacity: 1; background: rgba(255, 255, 255, .1); border-color: rgba(255, 244, 220, .3); }
+.pt-f .count { margin-left: 4px; }
+.pt-hint { margin: 6px 0 2px; font-size: 12px; color: var(--ink-3); }
+.pt-list { margin-top: 6px; }
+.pt-list summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 3px 0; }
+.pt-list ul { list-style: none; margin: 2px 0 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.pt-list li { display: flex; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 6px; cursor: help; font-size: 13px; }
+.pt-list li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-list li .meta { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.pt-list li:hover, .pt-list li:focus-visible { background: rgba(255, 255, 255, .09); box-shadow: inset 0 0 0 1px rgba(255, 244, 220, .18); outline: none; }
+.pt-list li.no-spot .nm { color: var(--ink-2); }
+
+.pt-tip { z-index: 60; max-width: 330px; pointer-events: none; }
+body.lb-open .pt-tip { display: flex; }
+.pt-tip .tip-line { font-size: 12.5px; color: var(--ink); }
+.pt-tip .tip-how { color: var(--ink-2); font-size: 12px; }
+.pt-tip .tip-h { margin-top: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); display: flex; align-items: center; }
+.pt-tip .pt-k { color: var(--ink-2); }
+.pt-tip .pt-k::before { display: none; }
+
+.lb-frame { position: relative; transform-origin: center; line-height: 0; }
+.lb-stage .lb-frame img { transform: none; }

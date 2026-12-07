@@ -20,6 +20,9 @@ area by the expansion that added it.
 - Search any of the ~290 areas (`/`), open the full list (grouped like the map, each area in both languages),
   click an area for its details. Pointing at an area in the list rings it on the map, or shows an arrow to it.
   Fold the list's groups one by one, or all at once (Expand all / Collapse all); the folds are remembered.
+- **NMs, quest NPCs and mission NPCs** on each area's in-game map (the info card's map and the large view): point
+  at a mark, or a name in the lists under the map, for the details (level, family, how it spawns, drops; the quests
+  and missions an NPC is part of). Switch each kind on or off. The world map's tooltip counts them per area.
 - Drag the side panel's right edge to make it wider (arrow keys on the edge too; double-click for the default).
 - The address bar keeps the view, the selected area and the filter, so a link opens the same map.
 - English or Japanese (EN / 日本語 beside the search): area and region names, expansion names and the page's words.
@@ -52,7 +55,13 @@ page still works, in English names only, with text in place of logos and no area
 
 ```sh
 python tools/extract_game.py            # about 4 minutes; --size 512 for smaller maps
+node tools/build-quest-npcs.js          # quest / mission NPCs from the server (writes tools/quest-npcs.json)
+python tools/extract_points.py          # about a minute: NMs and those NPCs placed on the maps (public/game/points/)
 ```
+
+The NMs come from the World monitor's `world_monitor/nm_data.json`; the quest and mission NPCs from the server's
+quest, mission and NPC scripts and `data/zones/*/npcs.yaml`. Each is put on the right floor of the area's map as the
+World monitor does it (the picture, then the heights).
 
 ## How the data is made
 
@@ -63,6 +72,7 @@ python tools/extract_game.py            # about 4 minutes; --size 512 for smalle
 | `tools/places.json` | by hand | Seed points inside each drawn zone; marker spots for cities and dungeons |
 | `public/data/zone-shapes.json` | `python tools/make_zones.py` | One outline per drawn zone |
 | `tools/areas.json` | by hand | Every area: name, expansion, type, region, parent |
+| `tools/quest-npcs.json` | `node tools/build-quest-npcs.js [server folder]` | The NPCs quests and missions use, with their positions |
 | `tools/links.json` | `node tools/build-links.js [server folder]` | Which areas join by a zone line, from LandSandBoat `data/zones/*/zone.yaml` |
 | `public/data/zones.json` | `npm run build:catalog` | What the page loads: areas + shapes + marker spots + links |
 

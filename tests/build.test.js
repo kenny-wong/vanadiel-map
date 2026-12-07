@@ -48,3 +48,34 @@ test("zone lines become undirected links between catalogue areas", async () => {
   const out = buildCatalog(areas, { points: { 100: [1, 1], 101: [2, 2] } }, { width: 10, height: 10, shapes: {} }, [[100, 101], [100, 999]]);
   assert.deepEqual(out.links, [[100, 101]]);
 });
+
+test("quest and mission scripts name their NPCs per zone", async () => {
+  const { npcRefs, parseInteraction, parseNpcsYaml, prettyEnum, zoneNpcs } = await import("../tools/quests-build.js");
+  const quest = `-----------------------------------
+-- A Foreman's Best Friend
+-----------------------------------
+local quest = Quest:new(xi.questLog.BASTOK, xi.quest.id.bastok.A_FOREMANS_BEST_FRIEND)
+quest.sections = {
+  { check = function() return true end,
+    [xi.zone.PORT_BASTOK] = {
+      ['Gudav'] = quest:progressEvent(110), -- a comment with a { brace
+      ["Dehlner"] = { onTrigger = function() local s = "}" end },
+      onEventFinish = { [110] = function() end },
+    },
+  },
+  { [xi.zone.PORT_BASTOK] = { ['Gudav'] = quest:event(111) }, [xi.zone.METALWORKS] = { ['Cid'] = 1 } },
+}`;
+  const q = parseInteraction(quest);
+  assert.equal(q.kind, "quest");
+  assert.equal(q.id, "bastok.A_FOREMANS_BEST_FRIEND");
+  assert.equal(q.title, "A Foreman's Best Friend");
+  assert.deepEqual(q.zones, { PORT_BASTOK: ["Gudav", "Dehlner"], METALWORKS: ["Cid"] });
+  const mission = "-----------------------------------\n-- The Rites of Life\n-- Promathia 1-1\n-----------------------------------\nlocal mission = Mission:new(xi.mission.log_id.COP, xi.mission.id.cop.THE_RITES_OF_LIFE)\n";
+  assert.deepEqual(parseInteraction(mission), { kind: "mission", log: "COP", id: "cop.THE_RITES_OF_LIFE", title: "The Rites of Life", num: "Promathia 1-1", zones: {} });
+  assert.equal(parseInteraction("local x = 1"), null);
+  assert.deepEqual(zoneNpcs("[xi.zone.X] = { }"), {});
+  assert.deepEqual(npcRefs("if player:getQuestStatus(xi.questLog.JEUNO, xi.quest.id.jeuno.CANDLE_MAKING) then -- xi.quest.id.jeuno.IN_A_COMMENT\nend"), { quests: ["jeuno.CANDLE_MAKING"], missions: [] });
+  const npcs = parseNpcsYaml("npcs:\n\n  17743873:\n    script:       Argus\n    display_name: Argus\n    at:           [132.157, 8.496, -2.187, 88]\n    render:\n      look:\n        type: equipped\n\n  17743874:\n    script: OpeningTest\n");
+  assert.deepEqual(npcs, [{ id: 17743873, script: "Argus", name: "Argus", at: [132.157, 8.496, -2.187] }, { id: 17743874, script: "OpeningTest", name: "", at: null }]);
+  assert.equal(prettyEnum("THE_SALT_OF_THE_EARTH"), "The Salt of the Earth");
+});
