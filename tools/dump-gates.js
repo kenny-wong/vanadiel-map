@@ -15,7 +15,8 @@ const mobs = existsSync(new URL("public/game/mobs.json", root)) ? read("public/g
 const extOf = (id) => mobs?.zones?.[id]?.ext || null;
 const fits = existsSync(new URL("tools/map-fits.json", root)) ? read("tools/map-fits.json") : {};
 // a fit can be trusted when it was checked by hand or sits at the base map's usual scale (tools/fit_maps.py)
-const sure = (z, spot) => (!spot.exact ? 0 : fits.manual?.[z.id] || Math.abs(z.fit[0] - 0.2915) < 0.009 ? 2 : 1);
+// (a past area placed on its present-day twin's drawing counts as unchecked: the land differs a little in the past)
+const sure = (z, spot) => (!spot.exact ? 0 : !z.fit ? 1 : fits.manual?.[z.id] || Math.abs(z.fit[0] - 0.2915) < 0.009 ? 2 : 1);
 const byId = new Map(data.zones.filter((z) => EXP_BY_KEY[z.exp]).map((z) => [z.id, z]));
 const out = {};
 const add = (a, b, kinds) => {

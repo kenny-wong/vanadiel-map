@@ -4,9 +4,11 @@ import { bbox } from "./catalog.js";
 import { fitPoint, placeOnShape } from "./mobs.js";
 
 // One way out on the world map: { at, exact } (exact when the area's drawing is fitted to the game), else null.
-// ext: the area's extent in game coordinates (game/mobs.json), for drawn areas without a fit.
+// ext: the area's extent in game coordinates (game/mobs.json), for drawn areas without a fit. A past ([S]) area
+// shown as a marker is placed on its present-day twin's drawing (zone.twinFit: the same layout and coordinates),
+// where the base map draws the past era's connections.
 export function gateSpot(zone, x, z, ext) {
-  const f = fitPoint(zone?.fit, x, z);
+  const f = fitPoint(zone?.fit || zone?.twinFit, x, z);
   if (f) return { at: f, exact: true };
   if (zone?.shape) {
     const p = placeOnShape(ext, bbox(zone.shape), zone.shape, zone.at, x, z);
@@ -63,7 +65,9 @@ export function gateLinks(za, zb, kinds, extOf = () => null) {
   const anchorA = anchorOf(za), anchorB = anchorOf(zb);
   const LA = gateLines(za, zb.id, kinds, extOf(za.id)), LB = gateLines(zb, za.id, kinds, extOf(zb.id));
   if (!LA.length && !LB.length) return null;
-  const EA = LA.map((l) => l.from || anchorA), EB = LB.map((l) => l.from || anchorB);
+  // between an area and its own past twin (the Cavernous Maws) the twin is its marker: both ends would be one spot
+  const EA = LA.map((l) => (za.twin === zb.id ? null : l.from) || anchorA);
+  const EB = LB.map((l) => (zb.twin === za.id ? null : l.from) || anchorB);
   const pairs = [];
   const usedB = new Set();
   // the far end of a line from one side

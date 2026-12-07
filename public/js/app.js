@@ -213,6 +213,13 @@ async function main() {
   };
   const WALK = new Set(["walk"]);
   let mapHot = null; // the area under the pointer on the map
+  // an area's other era: a past ([S]) area and the present-day area whose drawing it shares (zone.twin)
+  const eraOf = new Map();
+  for (const z of zones) {
+    if (z.twin == null || !byId.has(z.twin)) continue;
+    eraOf.set(z.id, z.twin);
+    eraOf.set(z.twin, z.id);
+  }
   for (const [a, b, at] of data.links || []) {
     const za = byId.get(a), zb = byId.get(b);
     if (at) {
@@ -351,12 +358,14 @@ async function main() {
     const band = zoomBand(viewer.view.s);
     const hot = new Set([state.selected, state.hover?.id].filter((id) => id != null));
     const all = state.links && state.gates;
+    const era = state.selected != null ? eraOf.get(state.selected) : null;
     mapEl.classList.toggle("links-hot", hot.size > 0 || !!mapHot);
     mapEl.classList.toggle("gates-all", all);
     for (const l of links) {
       const shown = isShown(l.a, band) && isShown(l.b, band);
       const isHot = hot.has(l.a.id) || hot.has(l.b.id);
-      const warm = !!mapHot && (l.a === mapHot || l.b === mapHot);
+      // the area under the pointer, and the selected area's other era (its past twin, or the present-day one)
+      const warm = (!!mapHot && (l.a === mapHot || l.b === mapHot)) || (era != null && !isHot && (l.a.id === era || l.b.id === era));
       const gateOn = !!l.gate && shown && (all || isHot || warm);
       l.el.classList.toggle("off", !state.links || !shown || gateOn);
       l.el.classList.toggle("hot", isHot);

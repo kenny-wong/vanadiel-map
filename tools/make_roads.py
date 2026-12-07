@@ -41,7 +41,7 @@ MIN_ON = 0.8        # this much of the line part must be on drawn line (labels l
 
 
 def classes(rgb):
-    """(line, weak, dark) pictures of a crop of the base map.
+    """(line, weak, ink) pictures of a crop of the base map.
     line: a grey connecting line: parchment darkened to about 0.7 (same hue), thin, and not the soft edge of something
     darker (outlines, label pointers, text). weak: the same colour right beside something dark (a line running along
     a label, or just an outline's edge). dark: ink (outlines, text)."""
@@ -60,7 +60,9 @@ def classes(rgb):
     keep = np.zeros(n, bool)
     keep[1:] = np.maximum(st[1:, cv2.CC_STAT_WIDTH], st[1:, cv2.CC_STAT_HEIGHT]) >= 14
     line = keep[lbl]
-    return line, core & near_dark & ~dark & ~thick & ~line, dark
+    # the darker dots of some dotted lines (0.5 - 0.6): ink by colour, but a path may step over them cheaply
+    mid = dark & (rg > 0.50) & (np.abs(rr - rg) < 0.06) & (rb < rg) & ~thick
+    return line, (core & near_dark & ~dark & ~thick & ~line) | mid, dark & ~mid
 
 
 def road_mask(rgb):
@@ -192,9 +194,10 @@ def trace(world, a, b, sure_a=2, sure_b=2):
 
     def end(given, joint, gap, sure):
         """The points to put before the line at one end (from the area's exit to the line's joint), and how."""
-        if gap <= 6:
+        # an unchecked spot that sits on the line: the line may still run on to its real end
+        more = extend(wide, joint, blocked) if gap > 12 or sure < 2 else []
+        if gap <= 6 and (sure == 2 or len(more) < 8):
             return [given], "at"
-        more = extend(wide, joint, blocked) if gap > 12 else []
         if len(more) >= 8:
             return more[::-1], "on"          # the line runs on: its end is the exit
         if sure == 2:

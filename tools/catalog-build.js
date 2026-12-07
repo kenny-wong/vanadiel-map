@@ -127,6 +127,14 @@ export function buildCatalog(areas, places, shapesFile, links = [], { ships = []
     });
   }
   zones.sort((a, b) => a.id - b.id);
+  // a past ([S]) area placed beside its present-day area shares that area's drawing on the base map (the same
+  // layout and game coordinates): twin = the present-day area, twinFit = its fit, used to place the past area's ways
+  for (const z of zones) {
+    const p = z.besideOf != null ? zones.find((o) => o.id === z.besideOf) : null;
+    if (!p || z.fit || z.name !== `${p.name} [S]`) continue;
+    z.twin = p.id;
+    if (p.fit) z.twinFit = p.fit;
+  }
   // where each way out of an area is, in game coordinates: gates [[to, x, z, kind, ax?, az?]] (tools/links.json exits,
   // ax / az where a zone line lands you in the next area;
   // the page puts them on the world map with zone.fit, else inside the outline by the area's extent)

@@ -141,3 +141,16 @@ test("roughly placed ways out that fall on one another are set apart", () => {
   assert.equal(pairs.length, 3);
   assert.equal(new Set(pairs.map((q) => q.a.at.join(","))).size, 3);
 });
+
+test("a past area shown as a marker puts its ways on its present-day twin's drawing; between the two it is its marker", () => {
+  const present = { id: 1, fit, shape: square(800), at: [900, 1000], gates: [[3, 10, 10, "maw"]] };
+  const past = { id: 3, twin: 1, twinFit: fit, at: [950, 1100], gates: [[4, 0, 100, "walk", 5, 100], [1, 10, 10, "maw"]] };
+  const beyond = { id: 4, fit, shape: square(1000), at: [1100, 1000], gates: [[3, 8, 100, "walk", -4, 100]] };
+  const [walkWay] = gateLinks(past, beyond, walk);
+  assert.deepEqual(walkWay.a.at, [1000, 900]); // on the twin's drawing, not at the marker
+  assert.equal(walkWay.a.anchor, undefined);
+  const [maw] = gateLinks(present, past, new Set(["maw"]));
+  assert.deepEqual(maw.a.at, [1010, 990]);
+  assert.equal(maw.b.anchor, true); // the maw leads to the past area's marker
+  assert.deepEqual(maw.b.at, [950, 1100]);
+});

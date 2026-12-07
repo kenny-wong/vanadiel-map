@@ -19,6 +19,7 @@ area by the expansion that added it.
   curve per pair of areas. Either way, the selected or pointed-at area shows its own zone lines, lit up.
   Where the base map itself draws a grey line between two areas (a thin road, or a dotted line to a dungeon), the
   connection follows that line and ends where it does; the rest keep a plain curve.
+  Past ([S]) areas shown as markers put their zone lines on their present-day area's drawing, as the base map does.
 - **Names on the map** in the page's language, or both languages; region names when zoomed out, more area
   names as you zoom in, never overlapping.
 - Search any of the ~290 areas (`/`), open the full list (grouped like the map, each area in both languages),

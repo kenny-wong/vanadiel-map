@@ -141,3 +141,18 @@ test("hand-checked fits: neighbours that share game coordinates line up, and Val
   const [vx, vy] = at(103, 919.2, -440);
   assert.ok(Math.hypot(vx - 7735, vy - 3264) < 12, `Valkurm exit at ${vx},${vy}`);
 });
+
+test("a past area placed beside its present-day area takes that area's fit for its ways", () => {
+  const areas = [
+    { id: 106, name: "North Gustaberg", expansion: "original", kind: "field" },
+    { id: 88, name: "North Gustaberg [S]", expansion: "wotg", kind: "field", near: 106 },
+    { id: 300, name: "Reisenjima", expansion: "rov", kind: "field", near: 106 },
+  ];
+  const fits = { fits: { 106: [0.29, 100, -0.29, 200, 1] } };
+  const out = buildCatalog(areas, { points: { 106: [5, 5] } }, { shapes: {} }, [], { fits });
+  const past = out.zones.find((z) => z.id === 88), other = out.zones.find((z) => z.id === 300);
+  assert.equal(past.twin, 106);
+  assert.deepEqual(past.twinFit, [0.29, 100, -0.29, 200]);
+  assert.equal(past.fit, undefined);
+  assert.equal(other.twin, undefined); // only an area's own past version
+});
