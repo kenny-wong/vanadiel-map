@@ -8,7 +8,7 @@ import { GROUP_MODES, LAND_BY_KEY, groupColor, groupKey, groupOrder, groupZones,
 import { declutter, edgePointer, labelPriority } from "./labels.js";
 import { areaName, expName, kindName, otherName, pickLang, regionName, t } from "./i18n.js";
 import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines } from "./points.js";
-import { buildGraph, exitsTowards, findRoute } from "./routes.js";
+import { buildGraph, exitsTowards, findRoute, throughAreas } from "./routes.js";
 import { linkPath, routeChain, smoothPath } from "./curves.js";
 import { applyRoads, bestPair, gateLinks, pairMid } from "./gates.js";
 import { setupMonsters } from "./library.js";
@@ -74,9 +74,12 @@ function saveSettings() {
   }
 }
 
+// which layer switch an area's marker follows; a field the base map doesn't draw ("field") follows none: it is a
+// main area like the drawn ones, not one of the "battlefields, instances, other"
 function markerGroup(z) {
   if (z.kind === "city") return "city";
   if (z.kind === "dungeon") return "dungeon";
+  if (z.kind === "field") return "field";
   return "other";
 }
 
@@ -262,6 +265,10 @@ async function main() {
   for (const [a, b, kind] of data.entrances || []) addWay(a, b, kind);
   viewer.svg.append(linkG, gateG); // above the coloured areas, below the markers
   const graph = buildGraph(data);
+  // the marker areas that stay on the zoomed-out map with their connections: undrawn fields, and areas on the way
+  // between two main areas (so the map shows how to get everywhere without clicking)
+  const through = throughAreas(zones, graph);
+  for (const id of through) for (const el of els.get(id) || []) el.classList.add("through");
   const wayName = (kind) => (kind && kind !== "walk" ? tr(`way${kind[0].toUpperCase()}${kind.slice(1)}`) : "");
 
   // the route on the world map: a thick line through the areas on the way, numbered stops
@@ -317,7 +324,8 @@ async function main() {
   }
 
   // Is an area's marker or shape on the map right now (filters, layer switches, zoom)?
-  const layerOn = (z) => z.shape || $({ city: "showCities", dungeon: "showDungeons", other: "showOther" }[markerGroup(z)]).checked;
+  const LAYER_BOX = { city: "showCities", dungeon: "showDungeons", other: "showOther" };
+  const layerOn = (z) => !!z.shape || !LAYER_BOX[markerGroup(z)] || $(LAYER_BOX[markerGroup(z)]).checked;
   // the areas the selected one leads to stay on the map whatever the layer switches and the zoom say, so that every
   // one of its ways out has its line (as many as the exits on its own map)
   const selNb = new Set();
@@ -330,7 +338,7 @@ async function main() {
     }
   }
   const isShown = (z, band) => state.exps.has(z.exp) && (layerOn(z) || selNb.has(z.id))
-    && (band !== "far" || z.kind === "city" || !!z.shape || z.id === state.selected || z.id === state.hover?.id || selNb.has(z.id));
+    && (band !== "far" || z.kind === "city" || !!z.shape || through.has(z.id) || z.id === state.selected || z.id === state.hover?.id || selNb.has(z.id));
 
   function updateLabels() {
     if (state.names === "off") return;
@@ -340,7 +348,8 @@ async function main() {
       let prio;
       if (lb.zone) {
         if (!isShown(lb.zone, band)) continue;
-        prio = lb.zone.id === state.selected || lb.zone.id === state.hover?.id ? 99 : labelPriority(lb.kind, lb.drawn, band);
+        prio = lb.zone.id === state.selected || lb.zone.id === state.hover?.id ? 99
+          : labelPriority(lb.kind, lb.drawn, band) || (band === "far" && through.has(lb.zone.id) ? 1 : 0);
       } else {
         if (!regionZones.get(lb.region)?.some((z) => state.exps.has(z.exp))) continue;
         prio = labelPriority("region", false, band);

@@ -60,3 +60,23 @@ export function findRoute(graph, from, to) {
 export function exitsTowards(exits, from, to) {
   return (exits?.[from] || []).filter((e) => e[0] === to);
 }
+
+// The marker areas that matter for getting around, so the zoomed-out map keeps them (and their connections):
+// field areas the base map does not draw (Ru'Aun Gardens, the past areas...), and areas that join two or more main
+// areas (a tunnel between two fields, the Hall of the Gods between Ro'Maeve and Ru'Aun Gardens). Main = drawn, a
+// city or a field. graph from buildGraph; parent "entry" ways don't count (they are not real ways through).
+export function throughAreas(zones, graph) {
+  const byId = new Map(zones.map((z) => [z.id, z]));
+  const main = (z) => !!z && (!!z.shape || z.kind === "city" || z.kind === "field");
+  const out = new Set();
+  for (const z of zones) {
+    if (!z.at || z.shape || z.kind === "city") continue;
+    if (z.kind === "field") {
+      out.add(z.id);
+      continue;
+    }
+    const mains = new Set((graph.get(z.id) || []).filter((w) => w.kind !== "entry" && main(byId.get(w.to))).map((w) => w.to));
+    if (mains.size >= 2) out.add(z.id);
+  }
+  return out;
+}

@@ -79,7 +79,7 @@ h1, h2, h3 { margin: 0; }
 }
 .marker::after { content: ""; position: absolute; inset: -9px; } /* bigger touch target */
 .marker.k-city { width: 16px; height: 16px; border-radius: 4px; border-width: 2.5px; }
-.marker.k-other { border-radius: 2px; width: 10px; height: 10px; transform: translate(-50%, -50%) scale(var(--inv)) rotate(45deg); }
+.marker.k-other, .marker.k-field { border-radius: 2px; width: 10px; height: 10px; transform: translate(-50%, -50%) scale(var(--inv)) rotate(45deg); }
 .marker.near { opacity: 0.88; border-style: dashed; }
 .marker:hover, .marker:focus-visible { outline: 2px solid #111; z-index: 2; }
 .marker.sel { outline: 3px solid #fff; box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.35); z-index: 3; }
@@ -89,7 +89,7 @@ h1, h2, h3 { margin: 0; }
 #map.hide-dungeon .k-dungeon,
 #map.hide-other .k-other { display: none; }
 /* zoomed far out, only cities show; the rest appear as you zoom in */
-#map[data-zoom="far"] .marker:not(.k-city):not(.sel):not(.hl) { display: none; }
+#map[data-zoom="far"] .marker:not(.k-city):not(.through):not(.sel):not(.hl) { display: none; }
 
 /* ---------- panels ---------- */
 .panel, .info, .zoombar, .minimap, .tip, .results {

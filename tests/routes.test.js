@@ -44,3 +44,28 @@ test("exitsTowards picks one area's exits to another", () => {
   assert.deepEqual(exitsTowards(exits, 100, 230).map((e) => e[4]), ["I-6", "I-5"]);
   assert.deepEqual(exitsTowards(null, 100, 230), []);
 });
+
+test("the zoomed-out map keeps undrawn fields and the areas on the way between two main areas", async () => {
+  const { throughAreas } = await import("../public/js/routes.js");
+  const zones = [
+    { id: 1, kind: "field", shape: [[[0, 0]]], at: [0, 0] },
+    { id: 2, kind: "field", at: [5, 5] }, // a field the map does not draw
+    { id: 3, kind: "dungeon", at: [2, 2] }, // between 1 and 2
+    { id: 4, kind: "dungeon", at: [9, 9] }, // a dead end off 1
+    { id: 5, kind: "battlefield", at: [8, 8], parent: 4 },
+    { id: 6, kind: "city", at: [7, 7] },
+  ];
+  const graph = buildGraph({ zones, links: [[1, 3], [3, 2], [1, 4], [1, 6]] });
+  assert.deepEqual([...throughAreas(zones, graph)].sort(), [2, 3]);
+});
+
+test("the catalogue: the Hall of the Gods and Ru'Aun Gardens stay on the zoomed-out map", async () => {
+  const { throughAreas } = await import("../public/js/routes.js");
+  const { readFileSync } = await import("node:fs");
+  const data = JSON.parse(readFileSync(new URL("../public/data/zones.json", import.meta.url), "utf8"));
+  const t = throughAreas(data.zones, buildGraph(data));
+  const id = (name) => data.zones.find((z) => z.name === name).id;
+  for (const name of ["Hall of the Gods", "Ru'Aun Gardens", "Korroloka Tunnel", "Maze of Shakhrami"]) assert.ok(t.has(id(name)), name);
+  assert.ok(!t.has(id("Horlais Peak")) && !t.has(id("Gusgen Mines")));
+  assert.ok(t.size >= 30 && t.size <= 60, `${t.size} areas`);
+});

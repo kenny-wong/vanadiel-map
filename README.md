@@ -22,6 +22,8 @@ area by the expansion that added it.
   Past ([S]) areas shown as markers put their zone lines on their present-day area's drawing, as the base map does.
   Point at a line to see the two areas it joins, how you cross (walk, warp, boat) and whose exit it is; "What the
   lines mean" under the switch explains the colours and dashes.
+  Zoomed out, the map keeps the areas you pass through to reach others (tunnels, the Hall of the Gods...) and the
+  fields the base map doesn't draw, so every area's way in can be seen without clicking.
 - **Names on the map** in the page's language, or both languages; region names when zoomed out, more area
   names as you zoom in, never overlapping.
 - Search any of the ~290 areas (`/`), open the full list (grouped like the map, each area in both languages),
