@@ -624,7 +624,7 @@ body.lb-open .pt-tip { display: flex; }
   #map[data-zoom="far"] .kp { width: 14px; height: 14px; }
   #map[data-zoom="far"] .kp .kp-ico { width: 9px; height: 9px; }
 }
-#map.hide-other .kp, #map.mob-focus .kp:not(.kp-hnm) { opacity: .5; }
+#map.mob-focus .kp:not(.kp-hnm) { opacity: .5; }
 .tip .kp-tip-pic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--k, var(--accent)); color: var(--k, var(--accent)); background: rgba(0, 0, 0, .35); margin-bottom: 2px; }
 .tip .kp-tip-pic .kp-ico { width: 26px; height: 26px; }
 
