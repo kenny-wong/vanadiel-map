@@ -19,6 +19,38 @@ export function ringPositions(anchor, n, first = 46, step = 30) {
   return out;
 }
 
+// Distance from point p to segment a-b.
+function segDist([px, py], [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay;
+  const t = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+const edgeDist = (p, rings) => {
+  let best = Infinity;
+  for (const r of rings) for (let i = 0; i < r.length; i++) best = Math.min(best, segDist(p, r[i], r[(i + 1) % r.length]));
+  return best;
+};
+
+// Where two drawn areas meet: the middle of their shared border (the vertices of each lying within `touch` px of the
+// other's outline, the one nearest their average), else the midpoint of the closest vertices when they are less
+// than `near` px apart, else null (they don't touch on the map).
+export function borderPoint(a, b, touch = 10, near = 80) {
+  const shared = [];
+  for (const [mine, theirs] of [[a, b], [b, a]]) for (const r of mine) for (const p of r) if (edgeDist(p, theirs) <= touch) shared.push(p);
+  if (shared.length) {
+    const mx = shared.reduce((s, p) => s + p[0], 0) / shared.length, my = shared.reduce((s, p) => s + p[1], 0) / shared.length;
+    let best = shared[0];
+    for (const p of shared) if (Math.hypot(p[0] - mx, p[1] - my) < Math.hypot(best[0] - mx, best[1] - my)) best = p;
+    return [Math.round(best[0]), Math.round(best[1])];
+  }
+  let best = null, bd = Infinity;
+  for (const ra of a) for (const p of ra) for (const rb of b) for (const q of rb) {
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (d < bd) [bd, best] = [d, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]];
+  }
+  return bd <= near ? [Math.round(best[0]), Math.round(best[1])] : null;
+}
+
 export function buildCatalog(areas, places, shapesFile, links = [], { ships = [], entrances = [] } = {}) {
   const shapes = shapesFile.shapes || {};
   const byId = new Map(areas.map((a) => [String(a.id), a]));
@@ -84,7 +116,13 @@ export function buildCatalog(areas, places, shapesFile, links = [], { ships = []
   zones.sort((a, b) => a.id - b.id);
   // zone-line links between two areas that are both in the catalogue
   const ids = new Set(zones.map((z) => z.id));
-  const kept = links.filter(([a, b]) => a !== b && ids.has(a) && ids.has(b));
+  // each link with where the two areas meet on the map, when both are drawn and touch: [a, b] or [a, b, [x, y]]
+  const byIdZ = new Map(zones.map((z) => [z.id, z]));
+  const kept = links.filter(([a, b]) => a !== b && ids.has(a) && ids.has(b)).map(([a, b]) => {
+    const za = byIdZ.get(a), zb = byIdZ.get(b);
+    const at = za.shape && zb.shape ? borderPoint(za.shape, zb.shape) : null;
+    return at ? [a, b, at] : [a, b];
+  });
   // boats and airships between two ports (with the voyage areas between), and hand-written entrances
   const both = ([a, b]) => ids.has(a) && ids.has(b) && a !== b;
   return {

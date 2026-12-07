@@ -13,7 +13,7 @@ area by the expansion that added it.
   the sky, Escha, Reisenjima...) are markers at their entrance or beside the zone they belong to.
 - **Colour and group by** expansion, land (Quon, Mindartia, Elshimo, Aht Urhgan, Ulbuka...), region or type.
   The map, the minimap and the list all follow it; the legend's groups fly you to them.
-- **Connections between areas**: a line for every zone line (where you can walk from one area into the next),
+- **Connections between areas**: a curve for every zone line, through where the two areas meet on the map (where you can walk from one area into the next),
   taken from the LandSandBoat server's zone data. The lines of the selected or pointed-at area light up.
 - **Names on the map** in the page's language, or both languages; region names when zoomed out, more area
   names as you zoom in, never overlapping.
@@ -22,8 +22,11 @@ area by the expansion that added it.
   Fold the list's groups one by one, or all at once (Expand all / Collapse all); the folds are remembered.
 - **Way to another area**: in an area's card, type where to go (or pick it on the map) for the route: each step
   with how you get there (walk, boat, airship, Cavernous Maw, Swirling Vortex, waypoint...) and the grid square of
-  the exit or boarding door on the area's map. The route is drawn on the world map and kept in the address.
-- **Exits** on each area's map (green squares): point at one to see where it leads, click it to go there. The card's
+  the exit or boarding door on the area's map. The route is drawn on the world map as one smooth line that crosses
+  each border where the two areas meet, and is kept in the address.
+- **Exits** on each area's map (green squares): point at one to see where it leads, click it to go there (in the
+  large map you carry on in the next area's large map). The next area marks where you arrive (the exit back, ringed)
+  and says where you came from, with a Go back link. The card's
   "Connects to" list gives each neighbour's exit squares too. Region names on the world map zoom to their region.
 - **NMs, quest NPCs and mission NPCs** on each area's in-game map (the info card's map and the large view): point
   at a mark, or a name in the lists under the map, for the details (level, family, how it spawns, drops; the quests

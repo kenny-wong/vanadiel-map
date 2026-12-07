@@ -9,6 +9,7 @@ import { declutter, edgePointer, labelPriority } from "./labels.js";
 import { areaName, expName, kindName, otherName, pickLang, regionName, t } from "./i18n.js";
 import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines } from "./points.js";
 import { buildGraph, exitsTowards, findRoute } from "./routes.js";
+import { linkPath, routeChain } from "./curves.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const SETTINGS_KEY = "vanadiel-map:settings:v1";
@@ -32,6 +33,7 @@ const state = {
   collapsed: {}, // list groups folded away, per grouping: { land: ["quon", ...] }
   pts: { exit: true, nm: true, q: true, m: true }, // exits, NMs, quest NPCs, mission NPCs shown on the area maps
   route: null, // { from, to, steps } (routes.js findRoute), drawn on the world map
+  cameFrom: null, // the area selected before this one: its exit back is marked as where you arrive
   picking: false, // the next area clicked on the map is the route's destination
 };
 
@@ -165,14 +167,17 @@ async function main() {
   linkG.setAttribute("class", "links");
   const links = [];
   const neighbours = new Map(zones.map((z) => [z.id, []]));
-  for (const [a, b] of data.links || []) {
+  const borderAt = new Map(); // "a-b" -> where the two areas meet on the map (zones.json links' third item)
+  for (const [a, b, at] of data.links || []) {
     const za = byId.get(a), zb = byId.get(b);
+    if (at) {
+      borderAt.set(`${a}-${b}`, at);
+      borderAt.set(`${b}-${a}`, at);
+    }
     if (!za?.at || !zb?.at) continue;
-    const ln = document.createElementNS(SVGNS, "line");
-    ln.setAttribute("x1", za.at[0]);
-    ln.setAttribute("y1", za.at[1]);
-    ln.setAttribute("x2", zb.at[0]);
-    ln.setAttribute("y2", zb.at[1]);
+    // a curve through where the two areas meet (or bent a little when they don't touch on the map)
+    const ln = document.createElementNS(SVGNS, "path");
+    ln.setAttribute("d", linkPath(za.at, zb.at, at, 0.12));
     ln.setAttribute("class", "link");
     linkG.append(ln);
     links.push({ a: za, b: zb, el: ln });
@@ -189,11 +194,8 @@ async function main() {
     if (!neighbours.get(a).includes(zb)) neighbours.get(a).push(zb);
     if (!neighbours.get(b).includes(za)) neighbours.get(b).push(za);
     if (!za.at || !zb.at) return;
-    const ln = document.createElementNS(SVGNS, "line");
-    ln.setAttribute("x1", za.at[0]);
-    ln.setAttribute("y1", za.at[1]);
-    ln.setAttribute("x2", zb.at[0]);
-    ln.setAttribute("y2", zb.at[1]);
+    const ln = document.createElementNS(SVGNS, "path"); // sea and warp routes arc more
+    ln.setAttribute("d", linkPath(za.at, zb.at, null, kind === "boat" || kind === "airship" ? 0.2 : 0.15));
     ln.setAttribute("class", `link way way-${kind}`);
     linkG.append(ln);
     links.push({ a: za, b: zb, el: ln });
@@ -676,6 +678,9 @@ async function main() {
   function select(id, { fly = true } = {}) {
     if (state.route && state.route.from !== id) clearRoute({ quiet: true });
     setPicking(false);
+    // going from one area to another: remember where from, to mark where you arrive
+    if (id != null && state.selected != null && id !== state.selected) state.cameFrom = state.selected;
+    else if (id == null) state.cameFrom = null;
     if (state.selected != null) for (const el of els.get(state.selected) || []) el.classList.remove("sel");
     state.selected = id;
     const z = id != null ? byId.get(id) : null;
@@ -725,6 +730,7 @@ async function main() {
       ? `<div class="floors" role="tablist">${floors.map((f, i) => `<button role="tab" class="floor" data-floor="${i}" aria-selected="${i === 0}">${i + 1}</button>`).join("")}</div>`
       : "";
     return `<h3>${esc(tr("areaMap"))}${floors.length > 1 ? ` <span class="count">${esc(tr("floor", { n: `1/${floors.length}` }))}</span>` : ""}</h3>${tabs}
+      ${arrivalNote(z)}
       <div id="ptFilters" class="pt-filters" hidden></div>
       <button class="mini-map" id="miniMap" title="${esc(tr("enlarge"))}"><img id="miniMapImg" src="${mapUrl(z.id, floors[0].map)}" alt="${esc(nameOf(z))}" width="${floors[0].w}" height="${floors[0].h}"><svg id="miniPts" class="pts" viewBox="0 0 512 512" preserveAspectRatio="none" aria-hidden="true"></svg></button>
       <div id="ptLists"></div>`;
@@ -784,6 +790,11 @@ async function main() {
     });
     for (const b of $("infoBody").querySelectorAll("[data-floor]")) b.addEventListener("click", () => card.setFloor(Number(b.dataset.floor)));
     wireRoute(z);
+    const arrive = arrivalExits(z)[0];
+    if (arrive) {
+      const idx = floors.findIndex((f) => f.map === arrive[1]);
+      if (idx > 0) card.setFloor(idx); // open on the floor you arrive on
+    }
     const exitRows = exitsData?.[z.id] || [];
     if (floors.length && (pointsIndex?.[z.id] || exitRows.length)) {
       (pointsIndex?.[z.id] ? loadPoints(z.id) : Promise.resolve(null)).then((d) => {
@@ -793,6 +804,16 @@ async function main() {
       });
     }
   }
+
+  // ---- where you arrive: the exit back to the area you came from ----
+  const arrivalExits = (z) => (state.cameFrom != null ? exitsTowards(exitsData, z.id, state.cameFrom) : []);
+  function arrivalNote(z) {
+    const from = state.cameFrom != null ? byId.get(state.cameFrom) : null;
+    if (!from || !neighbours.get(z.id)?.includes(from)) return "";
+    const grids = [...new Set(arrivalExits(z).map((e) => e[4]).filter(Boolean))].join(", ");
+    return `<p class="arrival"><span class="arrive-ico" aria-hidden="true"></span><span>${esc(tr(grids ? "arrivedAt" : "arrived", { a: nameOf(from), g: grids }))}</span> <button type="button" class="link-btn" data-goto="${from.id}">${esc(tr("goBack"))}</button></p>`;
+  }
+  const isCameFrom = (to) => state.cameFrom != null && to === state.cameFrom;
 
   // ---- connections in the info card: each with how (boat, door...) and where its exits are on the map ----
   function connRow(z, o) {
@@ -883,13 +904,18 @@ async function main() {
     const steps = state.route?.steps || [];
     mapEl.classList.toggle("has-route", steps.length > 1);
     for (const el of document.querySelectorAll(".on-route")) el.classList.remove("on-route");
-    let lines = "", stops = "";
+    let stops = "";
+    // one smooth chain through the areas, crossing each border where the two areas meet
+    const chain = routeChain(steps.map((s, i) => ({
+      at: byId.get(s.id)?.at,
+      via: i && s.kind === "walk" ? borderAt.get(`${steps[i - 1].id}-${s.id}`) : null,
+      bend: s.kind === "boat" || s.kind === "airship" ? 0.2 : 0.1,
+    })));
+    const lines = chain.map(({ step, d }) => `<path class="route-seg k-${steps[step].kind}" d="${d}"/>`).join("");
     steps.forEach((s, i) => {
       const z = byId.get(s.id);
       for (const el of els.get(s.id) || []) el.classList.add("on-route");
       if (!z?.at) return;
-      const prev = i ? byId.get(steps[i - 1].id) : null;
-      if (prev?.at) lines += `<line class="route-seg k-${s.kind}" x1="${prev.at[0]}" y1="${prev.at[1]}" x2="${z.at[0]}" y2="${z.at[1]}"/>`;
       const cls = i === 0 ? "start" : i === steps.length - 1 ? "end" : "";
       stops += `<span class="route-stop ${cls}" data-rstep="${i}" data-left="${z.at[0]}" data-top="${z.at[1]}">${i === 0 ? "" : i}</span>`;
     });
@@ -971,7 +997,8 @@ async function main() {
       const shape = p.kind === "nm" ? '<path d="M0 -1.15L1.15 0 0 1.15-1.15 0Z"/>'
         : p.kind === "exit" ? '<rect x="-0.95" y="-0.95" width="1.9" height="1.9" rx="0.45"/>' : '<circle r="1"/>';
       const onRoute = p.kind === "exit" && isRouteExit(p.to) ? " route-exit" : "";
-      return `<g class="pt ${cls}${onRoute}" data-pk="${ptKey(p.kind)}" data-pi="${p.i}"${p.to != null ? ` data-to="${p.to}"` : ""} transform="translate(${p.x} ${p.y})">${shape}</g>`;
+      const arrive = p.kind === "exit" && isCameFrom(p.to);
+      return `<g class="pt ${cls}${onRoute}${arrive ? " came-from" : ""}" data-pk="${ptKey(p.kind)}" data-pi="${p.i}"${p.to != null ? ` data-to="${p.to}"` : ""} transform="translate(${p.x} ${p.y})">${arrive ? '<circle class="arrive-ring" r="1"/>' : ""}${shape}</g>`;
     }).join("");
     sizePoints(svg);
   }
@@ -1032,6 +1059,7 @@ async function main() {
       const to = byId.get(e[0]);
       const key = e[5] === "boat" ? "boatTo" : e[5] === "airship" ? "airshipTo" : "toArea";
       return `<b>${esc(tr(key, { a: to ? nameOf(to) : e[0] }))}</b>${to && otherName(to, names, lang) ? `<span class="tip-sub">${esc(otherName(to, names, lang))}</span>` : ""}`
+        + (isCameFrom(e[0]) && to ? `<span class="tip-line arrive-line">${esc(tr("arrivedHere", { a: nameOf(to) }))}</span>` : "")
         + `<span class="tip-kind">${esc(e[4] || "")}</span><span class="tip-kind">${esc(tr("exitClick"))}</span>`;
     }
     if (pk === "nm") {
@@ -1118,9 +1146,17 @@ async function main() {
     const el = ev.target.closest?.(".pts .pt");
     if (el?.dataset.pk === "exit") {
       const to = Number(el.dataset.to);
+      const inLightbox = !!el.closest("#lightbox");
       leavePoint();
       closeLightbox();
-      if (byId.has(to)) select(to);
+      if (!byId.has(to)) return;
+      select(to);
+      // from the large map, carry on in the large map of the next area, on the floor you arrive on
+      if (inLightbox && gameMaps?.[to]?.length) {
+        const arrive = arrivalExits(byId.get(to))[0];
+        const idx = arrive ? gameMaps[to].findIndex((f) => f.map === arrive[1]) : 0;
+        openLightbox(byId.get(to), Math.max(0, idx));
+      }
       return;
     }
     if (el) pointAt(el, ev.clientX, ev.clientY);
@@ -1158,10 +1194,12 @@ async function main() {
     document.body.classList.add("lb-open");
     lb.data = null;
     $("lbPts").innerHTML = "";
-    if (pointsIndex?.[z.id]) {
-      loadPoints(z.id).then((d) => {
+    const exitRows = exitsData?.[z.id] || [];
+    if (pointsIndex?.[z.id] || exitRows.length) {
+      // the same marks as the card's map: NMs and NPCs (when the area has any) and its exits
+      (pointsIndex?.[z.id] ? loadPoints(z.id) : Promise.resolve(null)).then((d) => {
         if (lb.zone !== z) return;
-        lb.data = d;
+        lb.data = { nm: [], npc: [], items: {}, quests: {}, missions: {}, ...(d || {}), exits: exitRows };
         lbImg.decode().catch(() => {}).then(drawLbPoints); // sized once the picture is laid out
       });
     }
@@ -1206,6 +1244,7 @@ async function main() {
   }, { passive: false });
   const lbPtr = new Map();
   stage.addEventListener("pointerdown", (ev) => {
+    if (ev.target.closest?.(".pt")) return; // a mark keeps its click (an exit takes you to the next area)
     stage.setPointerCapture(ev.pointerId);
     lbPtr.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
   });

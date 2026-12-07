@@ -508,8 +508,10 @@ body.lb-open .pt-tip { display: flex; }
 .route-seg.k-entry, .route-seg.k-waypoint, .route-seg.k-portal, .route-seg.k-device, .route-seg.k-door { stroke: #e9c2ff; stroke-dasharray: calc(3px * var(--inv)) calc(6px * var(--inv)); }
 .route { pointer-events: none; }
 #map.has-route .link { stroke-opacity: .2; }
-.zone.on-route { stroke: var(--accent); stroke-width: calc(3px * var(--inv)); fill-opacity: calc(var(--fill) + 0.15); }
-.marker.on-route { outline: 3px solid var(--accent); }
+.zone.on-route { stroke: #fff; stroke-width: calc(2px * var(--inv)); stroke-opacity: .85; fill-opacity: calc(var(--fill) + 0.15); }
+.marker.on-route { outline: 2px solid #fff; }
+.route-seg { stroke-width: calc(4.5px * var(--inv)); paint-order: stroke; }
+.route { filter: none; }
 #map[data-zoom="far"] .marker.on-route { display: block; }
 .route-stops { position: absolute; left: 0; top: 0; pointer-events: none; }
 .route-stop {
@@ -557,3 +559,14 @@ body.lb-open .pt-tip { display: flex; }
 .pt-ico.pt-exit { background: #22c55e; border-color: #052e16; border-radius: 3px; }
 .lbl.region.show { pointer-events: auto; cursor: zoom-in; }
 .lbl.region.show:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- 1.6.0: curved links and routes, where you arrive ---------- */
+.route-seg { fill: none; }
+.pt.came-from > *:not(.arrive-ring) { fill: #fff; stroke: #16a34a; stroke-width: 0.4; transform: scale(calc(var(--u) * 8)); }
+.pt > .arrive-ring { fill: none; stroke: #fff; stroke-width: 0.12; transform: scale(calc(var(--u) * 15)); animation: arrive 1.3s ease-out infinite; pointer-events: none; }
+@keyframes arrive { 0% { opacity: 1; stroke-width: 0.2; } 100% { opacity: 0.1; stroke-width: 0.04; } }
+@media (prefers-reduced-motion: reduce) { .pt > .arrive-ring { animation: none; } }
+.arrival { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: rgba(22, 163, 74, .16); border: 1px solid rgba(22, 163, 74, .5); font-size: 12.5px; }
+.arrive-ico { width: 12px; height: 12px; border-radius: 3px; background: #fff; border: 2px solid #16a34a; flex: none; }
+.arrival .link-btn { white-space: nowrap; }
+.pt-tip .arrive-line { color: #86efac; }
