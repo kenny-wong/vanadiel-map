@@ -97,6 +97,13 @@ export function parseHash(hash) {
   return out;
 }
 
+// The side panel's width when dragged: at least 280 px, at most 720 px, and always leaving 160 px of map.
+export const PANEL_WIDTH = 316;
+export function panelWidth(w, screenW) {
+  const max = Math.max(280, Math.min(720, screenW - 160));
+  return Math.round(Math.min(max, Math.max(280, Number(w) || PANEL_WIDTH)));
+}
+
 // Zoom band for what the map shows: "far" (whole world), "mid", or "near".
 export function zoomBand(s) {
   return s < 0.17 ? "far" : s < 0.3 ? "mid" : "near";

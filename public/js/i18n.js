@@ -64,6 +64,9 @@ export const STRINGS = {
   namesOff: { en: "Off", ja: "なし" },
   namesMain: { en: "English", ja: "日本語" },
   namesBoth: { en: "Both", ja: "両方" },
+  expandAll: { en: "Expand all", ja: "すべて開く" },
+  collapseAll: { en: "Collapse all", ja: "すべて閉じる" },
+  resize: { en: "Drag to change the panel's width (double-click to reset)", ja: "ドラッグでパネルの幅を変更（ダブルクリックで元に戻す）" },
   connects: { en: "Connects to ({n})", ja: "つながっているエリア（{n}）" },
   mapCredit: {
     en: "Area maps from your FFXI client (© Square Enix); HD maps where installed by Remapster (spalose, CC BY-SA 4.0).",

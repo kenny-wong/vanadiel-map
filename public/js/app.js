@@ -1,5 +1,5 @@
 import { MapViewer } from "./viewer.js";
-import { centreOn, fitView, formatHash, parseHash, screenToWorld, viewForBox, worldToScreen, zoomBand } from "./view.js";
+import { PANEL_WIDTH, centreOn, fitView, formatHash, panelWidth, parseHash, screenToWorld, viewForBox, worldToScreen, zoomBand } from "./view.js";
 import {
   EXPANSIONS, EXP_BY_KEY, EXP_KEYS, bbox, countByExpansion, filterZones,
   ringsToPath, timelineIndex, upTo,
@@ -25,6 +25,8 @@ const state = {
   group: "exp", // colour and group by: exp, land, region, kind
   names: "main", // names on the map: off, main (page language), both
   links: true,
+  panelW: PANEL_WIDTH, // the side panel's width on wide screens, dragged by its right edge
+  collapsed: {}, // list groups folded away, per grouping: { land: ["quon", ...] }
 };
 
 function loadSettings() {
@@ -47,6 +49,8 @@ function saveSettings() {
     group: state.group,
     names: state.names,
     links: state.links,
+    panelW: state.panelW,
+    collapsed: state.collapsed,
   };
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
@@ -498,6 +502,45 @@ async function main() {
     $("panel").classList.toggle("collapsed", !open);
   }
 
+  // ---- the panel's width: drag its right edge, arrow keys on the handle, double-click for the default ----
+  function setPanelWidth(w) {
+    state.panelW = panelWidth(w, window.innerWidth);
+    $("panel").style.setProperty("--panel-w", `${state.panelW}px`);
+    $("panelResize").setAttribute("aria-valuenow", String(state.panelW));
+    placePointer();
+  }
+  const resizer = $("panelResize");
+  resizer.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault();
+    resizer.setPointerCapture(ev.pointerId);
+    document.body.classList.add("resizing");
+  });
+  resizer.addEventListener("pointermove", (ev) => {
+    if (!resizer.hasPointerCapture(ev.pointerId)) return;
+    setPanelWidth(ev.clientX - $("panel").getBoundingClientRect().left);
+  });
+  const endResize = (ev) => {
+    if (!resizer.hasPointerCapture(ev.pointerId)) return;
+    resizer.releasePointerCapture(ev.pointerId);
+    document.body.classList.remove("resizing");
+    saveSettings();
+  };
+  resizer.addEventListener("pointerup", endResize);
+  resizer.addEventListener("pointercancel", endResize);
+  resizer.addEventListener("dblclick", () => {
+    setPanelWidth(PANEL_WIDTH);
+    saveSettings();
+  });
+  resizer.addEventListener("keydown", (ev) => {
+    const step = { ArrowLeft: -16, ArrowRight: 16 }[ev.key];
+    if (!step) return;
+    ev.preventDefault();
+    ev.stopPropagation(); // not the map's arrow keys
+    setPanelWidth(state.panelW + step);
+    saveSettings();
+  });
+  window.addEventListener("resize", () => setPanelWidth(state.panelW));
+
   // ---- tooltip ----
   const tip = $("tip");
   // the area under the pointer on the map lights up its connections
@@ -792,11 +835,13 @@ async function main() {
     if (!$("listBox").open) return;
     const groups = groupZones(list, state.group, groupOrder(state.group, zones));
     const byExp = state.group === "exp";
+    const folded = new Set(state.collapsed[state.group] || []);
     let html = "";
     for (const [k, zs] of groups) {
       if (!state.query) zs.sort(byName);
       const head = byExp ? `data-exp="${k}"` : `data-gc="${groupColor(state.group, k, regionPalette)}"`;
-      html += `<h3 ${head}><span class="sw"></span>${esc(groupName(k))} <span class="count">${zs.length}</span></h3><ul>`;
+      const open = !!state.query || !folded.has(k); // a search shows every match, folded or not
+      html += `<h3 ${head}><button type="button" class="grp" data-grp="${esc(k)}" aria-expanded="${open}"><span class="chev" aria-hidden="true"></span><span class="sw"></span><span class="grp-nm">${esc(groupName(k))}</span> <span class="count">${zs.length}</span></button></h3><ul${open ? "" : " hidden"}>`;
       html += zs.map((z) => {
         const sub = otherName(z, names, L());
         const meta = [gameMaps?.[z.id] ? '<span class="has-map" aria-hidden="true">▦</span>' : "", z.kind === "field" || state.group === "kind" ? "" : esc(kindName(z.kind, L()))].filter(Boolean).join(" ");
@@ -808,6 +853,28 @@ async function main() {
     paint($("list"));
   }
   $("listBox").addEventListener("toggle", renderList);
+
+  // fold a group of the list away, or all of them; remembered per grouping
+  function setFolded(keys, fold) {
+    const set = new Set(state.collapsed[state.group] || []);
+    for (const k of keys) {
+      if (fold) set.add(k);
+      else set.delete(k);
+      const b = $("list").querySelector(`[data-grp="${CSS.escape(k)}"]`);
+      if (!b) continue;
+      b.setAttribute("aria-expanded", String(!fold));
+      b.closest("h3").nextElementSibling.hidden = fold;
+    }
+    state.collapsed = { ...state.collapsed, [state.group]: [...set] };
+    saveSettings();
+  }
+  $("list").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-grp]");
+    if (b) setFolded([b.dataset.grp], b.getAttribute("aria-expanded") === "true");
+  });
+  const allGroups = () => groupOrder(state.group, zones);
+  $("expandAll").addEventListener("click", () => setFolded(allGroups(), false));
+  $("collapseAll").addEventListener("click", () => setFolded(allGroups(), true));
 
   // ---- minimap ----
   const mini = $("minimap"), mctx = mini.getContext("2d");
@@ -908,6 +975,10 @@ async function main() {
     mapEl.classList.toggle(layerToggles[id], !$(id).checked);
   }
   setPanel(saved.panel ?? window.innerWidth > 720);
+  setPanelWidth(saved.panelW ?? PANEL_WIDTH);
+  if (saved.collapsed && typeof saved.collapsed === "object") {
+    for (const m of GROUP_MODES) if (Array.isArray(saved.collapsed[m])) state.collapsed[m] = saved.collapsed[m].map(String);
+  }
   state.links = saved.links ?? true;
   $("showLinks").checked = state.links;
   state.names = NAME_MODES.includes(saved.names) ? saved.names : "main";

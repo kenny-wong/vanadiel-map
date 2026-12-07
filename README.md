@@ -19,6 +19,8 @@ area by the expansion that added it.
   names as you zoom in, never overlapping.
 - Search any of the ~290 areas (`/`), open the full list (grouped like the map, each area in both languages),
   click an area for its details. Pointing at an area in the list rings it on the map, or shows an arrow to it.
+  Fold the list's groups one by one, or all at once (Expand all / Collapse all); the folds are remembered.
+- Drag the side panel's right edge to make it wider (arrow keys on the edge too; double-click for the default).
 - The address bar keeps the view, the selected area and the filter, so a link opens the same map.
 - English or Japanese (EN / 日本語 beside the search): area and region names, expansion names and the page's words.
   Search finds an area by either language's name.

@@ -82,3 +82,12 @@ test("parseHash ignores junk", () => {
   assert.deepEqual(parseHash(""), {});
   assert.deepEqual(parseHash(undefined), {});
 });
+
+test("the panel's width stays between 280 and 720 px and leaves room for the map", async () => {
+  const { PANEL_WIDTH, panelWidth } = await import("../public/js/view.js");
+  assert.equal(panelWidth(500, 1600), 500);
+  assert.equal(panelWidth(100, 1600), 280);
+  assert.equal(panelWidth(2000, 1600), 720);
+  assert.equal(panelWidth(700, 800), 640); // 160 px of map stay visible
+  assert.equal(panelWidth("junk", 1600), PANEL_WIDTH);
+});
