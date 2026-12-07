@@ -805,3 +805,26 @@ body.lb-open .pt-tip { display: flex; }
 .credit a { color: inherit; }
 .kp-size { margin-top: 8px; }
 .kp-size output { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* ---------- 1.9.0: the actual ways between areas (each zone line where it is, to where it lands you) ---------- */
+.sub-check { padding-left: 22px; }
+.sub-check:has(input:disabled) { opacity: .5; }
+.gates { pointer-events: none; }
+.gate.off { display: none; }
+.gate-line { stroke: #fffdf5; stroke-opacity: .8; stroke-width: calc(1.6px * var(--inv)); stroke-linecap: round; fill: none; }
+.gate-line.under { display: none; stroke: #1f1a12; stroke-opacity: .6; stroke-width: calc(5.5px * var(--inv)); }
+.gate.hot .gate-line.under { display: inline; stroke: #1f1a12; stroke-opacity: .6; stroke-width: calc(5.5px * var(--inv)); }
+.gate-dot { stroke: #fffdf5; stroke-width: calc(6px * var(--inv)); stroke-linecap: round; fill: none; }
+.gate-dot.under { stroke: #1f1a12; stroke-opacity: .75; stroke-width: calc(8.5px * var(--inv)); }
+.gate-dot.approx { stroke-opacity: .7; stroke-width: calc(4.5px * var(--inv)); }
+.gate.way .gate-line { stroke-dasharray: calc(6px * var(--inv)) calc(4px * var(--inv)); }
+.gate.way-boat .gate-line, .gate.way-airship .gate-line, .gate.way-boat .gate-dot:not(.under), .gate.way-airship .gate-dot:not(.under) { stroke: #9fd3ff; }
+.gate.way-waypoint .gate-line, .gate.way-portal .gate-line, .gate.way-device .gate-line, .gate.way-door .gate-line,
+.gate.way-maw .gate-line, .gate.way-vortex .gate-line { stroke: #e9c2ff; }
+#map.links-hot .gate:not(.hot):not(.near-hot) { opacity: .45; }
+#map.has-route .gate:not(.hot) { opacity: .3; }
+.gate.near-hot .gate-line { stroke-opacity: 1; stroke-width: calc(2.4px * var(--inv)); }
+.gate.hot .gate-line { stroke: var(--accent); stroke-opacity: 1; stroke-width: calc(3px * var(--inv)); }
+.gate.hot .gate-dot:not(.under) { stroke: var(--accent); stroke-width: calc(8px * var(--inv)); }
+.gate.hot .gate-dot.approx { stroke-width: calc(6px * var(--inv)); }
+.gate.hot .gate-dot.under { stroke-width: calc(11px * var(--inv)); }

@@ -60,6 +60,7 @@ export const STRINGS = {
   land: { en: "Land", ja: "大陸" },
   noRegion: { en: "No region", ja: "地方なし" },
   links: { en: "Connections between areas", ja: "エリア間のつながり" },
+  gates: { en: "Each zone line where it really is", ja: "各エリア境界を実際の位置に" },
   names: { en: "Names on the map", ja: "地図上のエリア名" },
   namesOff: { en: "Off", ja: "なし" },
   namesMain: { en: "English", ja: "日本語" },

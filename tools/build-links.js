@@ -1,8 +1,8 @@
 // Build tools/links.json from a LandSandBoat server tree:
 //   links  pairs of areas joined by a zone line (walk from one into the other)
 //   ships  boats and airships between two ports: [a, b, "boat" | "airship", [voyage area ids]]
-//   exits  where you leave an area: { area: [[to, x, y, z, kind], ...] } (kind "walk", "boat" or "airship";
-//          for a ship, its boarding door)
+//   exits  where you leave an area: { area: [[to, x, y, z, kind, ax?, az?], ...] } (kind "walk", "boat",
+//          "airship", "maw"...; for a ship, its boarding door; ax, az: where a zone line lands you in the next area)
 //
 //   node tools/build-links.js [server folder]     (default: XIFO_SERVER, else ../xifo-server)
 //
@@ -40,7 +40,9 @@ for (const dir of readdirSync(zonesDir)) {
     if (!(dir in ids)) unknown.add(dir);
     if (!(zl.to in ids)) unknown.add(zl.to);
     edges.push([ids[dir], ids[zl.to]]);
-    if (zl.from && ids[dir] !== ids[zl.to] && ids[zl.to] != null) addExit(ids[dir], [ids[zl.to], ...zl.from.map(round), "walk"]);
+    if (zl.from && ids[dir] !== ids[zl.to] && ids[zl.to] != null) {
+      addExit(ids[dir], [ids[zl.to], ...zl.from.map(round), "walk", ...(zl.at ? [round(zl.at[0]), round(zl.at[2])] : [])]);
+    }
   }
   for (const r of parseTransport(yaml)) runs.push({ ...r, zone: ids[dir], dir });
 }
@@ -83,7 +85,7 @@ for (const [a, b, kind, , , npcAt] of JSON.parse(read(join(here, "entrances.json
 }
 
 writeFileSync(join(here, "links.json"), JSON.stringify({
-  _about: "From LandSandBoat data/zones/*/zone.yaml (made by tools/build-links.js). links: area id pairs joined by a zone line. ships: [a, b, kind, [voyage area ids]]. exits: {area: [[to, x, y, z, kind]]}, where you step out (or board).",
+  _about: "From LandSandBoat data/zones/*/zone.yaml (made by tools/build-links.js). links: area id pairs joined by a zone line. ships: [a, b, kind, [voyage area ids]]. exits: {area: [[to, x, y, z, kind, ax?, az?]]}, where you step out (or board), and where a zone line lands you (x, z in the next area).",
   links,
   ships,
   maws,

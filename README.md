@@ -14,7 +14,9 @@ area by the expansion that added it.
 - **Colour and group by** expansion, land (Quon, Mindartia, Elshimo, Aht Urhgan, Ulbuka...), region or type.
   The map, the minimap and the list all follow it; the legend's groups fly you to them.
 - **Connections between areas**: a curve for every zone line, through where the two areas meet on the map (where you can walk from one area into the next),
-  taken from the LandSandBoat server's zone data. The lines of the selected or pointed-at area light up.
+  taken from the LandSandBoat server's zone data. With **Each zone line where it really is** (on by default) every
+  zone line, ship door and maw is drawn at its own spot, joined to where it lands you in the next area; off, one
+  curve per pair of areas. Either way, the selected or pointed-at area shows its own zone lines, lit up.
 - **Names on the map** in the page's language, or both languages; region names when zoomed out, more area
   names as you zoom in, never overlapping.
 - Search any of the ~290 areas (`/`), open the full list (grouped like the map, each area in both languages),

@@ -44,16 +44,20 @@ export function linkPath(a, b, via, k = 0.15) {
 }
 
 // A route as one smooth chain: [{ step, d }] with the path of each step (how it is reached from the stop before),
-// so each can be styled by how it is travelled. stops: [{ at: [x, y], via?: [x, y], bend?: k }] in route order;
-// a stop without `at` is skipped (the chain goes straight on to the next one that has a place).
+// so each can be styled by how it is travelled. stops: [{ at: [x, y], via?: [x, y] | [[x, y], ...], bend?: k }] in
+// route order (via: the point or points the way from the stop before passes through, such as both ends of a zone
+// line); a stop without `at` is skipped (the chain goes straight on to the next one that has a place).
 export function routeChain(stops) {
   const pts = [], owner = [];
   let prev = null;
   stops.forEach((s, i) => {
     if (!s.at) return;
     if (prev) {
-      pts.push(s.via || bendPoint(prev, s.at, s.bend ?? 0.12));
-      owner.push(i);
+      const via = !s.via ? [bendPoint(prev, s.at, s.bend ?? 0.12)] : Array.isArray(s.via[0]) ? s.via : [s.via];
+      for (const v of via) {
+        pts.push(v);
+        owner.push(i);
+      }
     }
     pts.push(s.at);
     owner.push(i);

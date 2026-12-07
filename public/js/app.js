@@ -10,6 +10,7 @@ import { areaName, expName, kindName, otherName, pickLang, regionName, t } from 
 import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines } from "./points.js";
 import { buildGraph, exitsTowards, findRoute } from "./routes.js";
 import { linkPath, routeChain } from "./curves.js";
+import { bestPair, gateLinks, pairMid } from "./gates.js";
 import { setupMonsters } from "./library.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -29,6 +30,7 @@ const state = {
   group: "exp", // colour and group by: exp, land, region, kind
   names: "main", // names on the map: off, main (page language), both
   links: true,
+  gates: true, // connections drawn as every zone line where it really is, not one line per pair of areas
   panelW: PANEL_WIDTH, // the side panel's width on wide screens, dragged by its right edge
   infoW: INFO_WIDTH, // the info card's width on wide screens, dragged by its left edge
   collapsed: {}, // list groups folded away, per grouping: { land: ["quon", ...] }
@@ -58,6 +60,7 @@ function saveSettings() {
     group: state.group,
     names: state.names,
     links: state.links,
+    gates: state.gates,
     panelW: state.panelW,
     infoW: state.infoW,
     collapsed: state.collapsed,
@@ -175,6 +178,38 @@ async function main() {
   const links = [];
   const neighbours = new Map(zones.map((z) => [z.id, []]));
   const borderAt = new Map(); // "a-b" -> where the two areas meet on the map (zones.json links' third item)
+  // the actual ways (each zone line, ship door, maw...) from where they are to where they land you (gates.js), drawn
+  // in their own group: for every pair of areas when state.gates, else only for the selected or pointed-at area
+  const gateG = document.createElementNS(SVGNS, "g");
+  gateG.setAttribute("class", "gates");
+  const extOf = (id) => mobsData?.zones?.[id]?.ext || null;
+  const linkOf = new Map(); // "a-b" -> the link object (both ways round)
+  const gateFor = (za, zb, kinds, cls) => {
+    const pairs = gateLinks(za, zb, kinds, extOf);
+    if (!pairs) return null;
+    let lines = "", dots = "", approx = "";
+    for (const { a, b } of pairs) {
+      if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 4) lines += linkPath(a.at, b.at, null, 0.08);
+      for (const s of [a, b]) {
+        if (s.anchor) continue; // an area shown as a marker: the marker is the end
+        const d = `M${s.at[0]} ${s.at[1]}h0`;
+        if (s.exact) dots += d;
+        else approx += d;
+      }
+    }
+    const g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("class", `gate ${cls}`);
+    g.innerHTML = `<path class="gate-line under" d="${lines}"/><path class="gate-line" d="${lines}"/><path class="gate-dot under" d="${dots}${approx}"/><path class="gate-dot" d="${dots}"/><path class="gate-dot approx" d="${approx}"/>`;
+    gateG.append(g);
+    return { el: g, pairs };
+  };
+  const addLink = (l) => {
+    links.push(l);
+    linkOf.set(`${l.a.id}-${l.b.id}`, l);
+    linkOf.set(`${l.b.id}-${l.a.id}`, l);
+  };
+  const WALK = new Set(["walk"]);
+  let mapHot = null; // the area under the pointer on the map
   for (const [a, b, at] of data.links || []) {
     const za = byId.get(a), zb = byId.get(b);
     if (at) {
@@ -187,7 +222,7 @@ async function main() {
     ln.setAttribute("d", linkPath(za.at, zb.at, at, 0.12));
     ln.setAttribute("class", "link");
     linkG.append(ln);
-    links.push({ a: za, b: zb, el: ln });
+    addLink({ a: za, b: zb, el: ln, gate: gateFor(za, zb, WALK, "") });
     neighbours.get(a).push(zb);
     neighbours.get(b).push(za);
   }
@@ -205,11 +240,12 @@ async function main() {
     ln.setAttribute("d", linkPath(za.at, zb.at, null, kind === "boat" || kind === "airship" ? 0.2 : 0.15));
     ln.setAttribute("class", `link way way-${kind}`);
     linkG.append(ln);
-    links.push({ a: za, b: zb, el: ln });
+    if (!linkOf.has(`${a}-${b}`)) addLink({ a: za, b: zb, el: ln, gate: gateFor(za, zb, new Set([kind]), `way way-${kind}`) });
+    else links.push({ a: za, b: zb, el: ln });
   };
   for (const [a, b, kind] of data.ships || []) addWay(a, b, kind);
   for (const [a, b, kind] of data.entrances || []) addWay(a, b, kind);
-  viewer.svg.append(linkG); // above the coloured areas, below the markers
+  viewer.svg.append(linkG, gateG); // above the coloured areas, below the markers
   const graph = buildGraph(data);
   const wayName = (kind) => (kind && kind !== "walk" ? tr(`way${kind[0].toUpperCase()}${kind.slice(1)}`) : "");
 
@@ -294,15 +330,27 @@ async function main() {
   }
 
   // lines show when both ends are on the map; those of the selected or pointed-at area stand out
+  // with "each zone line" on, every pair of areas shows its actual ways; otherwise one line per pair, and the selected
+  // or pointed-at area's own ways replace its lines (shown even with the connections switched off)
   function updateLinks() {
     mapEl.classList.toggle("hide-links", !state.links);
-    if (!state.links) return;
     const band = zoomBand(viewer.view.s);
     const hot = new Set([state.selected, state.hover?.id].filter((id) => id != null));
-    mapEl.classList.toggle("links-hot", hot.size > 0);
+    const all = state.links && state.gates;
+    mapEl.classList.toggle("links-hot", hot.size > 0 || !!mapHot);
+    mapEl.classList.toggle("gates-all", all);
     for (const l of links) {
-      l.el.classList.toggle("off", !(isShown(l.a, band) && isShown(l.b, band)));
-      l.el.classList.toggle("hot", hot.has(l.a.id) || hot.has(l.b.id));
+      const shown = isShown(l.a, band) && isShown(l.b, band);
+      const isHot = hot.has(l.a.id) || hot.has(l.b.id);
+      const warm = !!mapHot && (l.a === mapHot || l.b === mapHot);
+      const gateOn = !!l.gate && shown && (all || isHot || warm);
+      l.el.classList.toggle("off", !state.links || !shown || gateOn);
+      l.el.classList.toggle("hot", isHot);
+      l.el.classList.toggle("near-hot", warm);
+      if (!l.gate) continue;
+      l.gate.el.classList.toggle("off", !gateOn);
+      l.gate.el.classList.toggle("hot", isHot);
+      l.gate.el.classList.toggle("near-hot", warm && !isHot);
     }
   }
 
@@ -493,6 +541,12 @@ async function main() {
   }
   $("showLinks").addEventListener("change", (ev) => {
     state.links = ev.target.checked;
+    $("showGates").disabled = !state.links;
+    updateLinks();
+    saveSettings();
+  });
+  $("showGates").addEventListener("change", (ev) => {
+    state.gates = ev.target.checked;
     updateLinks();
     saveSettings();
   });
@@ -626,10 +680,10 @@ async function main() {
   // ---- tooltip ----
   const tip = $("tip");
   // the area under the pointer on the map lights up its connections
-  let mapHot = null;
   function setMapHot(z) {
+    if (mapHot === z) return;
     mapHot = z;
-    for (const l of links) l.el.classList.toggle("near-hot", !!z && (l.a === z || l.b === z));
+    updateLinks();
   }
   const zoneOf = (target) => {
     const el = target?.closest?.("[data-id]");
@@ -941,6 +995,21 @@ async function main() {
     if (pts.length > 1) flyToBox(bbox([pts]), 0.8, 0.5);
     else if (pts.length) flyToZone(byId.get(state.route.to));
   }
+  // where a route crosses from one area into the next: through the actual way it takes (the zone line nearest the
+  // straight way on), else where the two areas meet on the map
+  function routeVia(from, to) {
+    const za = byId.get(from), zb = byId.get(to);
+    const l = linkOf.get(`${from}-${to}`);
+    if (za?.at && zb?.at && l?.gate) {
+      const p = bestPair(l.gate.pairs, za.at, zb.at);
+      if (p) {
+        const [inFrom, inTo] = l.a === za ? [p.a.at, p.b.at] : [p.b.at, p.a.at];
+        return Math.hypot(inFrom[0] - inTo[0], inFrom[1] - inTo[1]) < 12 ? [pairMid(p)] : [inFrom, inTo];
+      }
+    }
+    const at = borderAt.get(`${from}-${to}`);
+    return at ? [at] : null;
+  }
   function drawRoute() {
     const steps = state.route?.steps || [];
     mapEl.classList.toggle("has-route", steps.length > 1);
@@ -949,7 +1018,7 @@ async function main() {
     // one smooth chain through the areas, crossing each border where the two areas meet
     const chain = routeChain(steps.map((s, i) => ({
       at: byId.get(s.id)?.at,
-      via: i && s.kind === "walk" ? borderAt.get(`${steps[i - 1].id}-${s.id}`) : null,
+      via: i ? routeVia(steps[i - 1].id, s.id) : null,
       bend: s.kind === "boat" || s.kind === "airship" ? 0.2 : 0.1,
     })));
     const lines = chain.map(({ step, d }) => `<path class="route-seg k-${steps[step].kind}" d="${d}"/>`).join("");
@@ -1650,6 +1719,9 @@ async function main() {
   }
   state.links = saved.links ?? true;
   $("showLinks").checked = state.links;
+  state.gates = saved.gates ?? true;
+  $("showGates").checked = state.gates;
+  $("showGates").disabled = !state.links;
   state.names = NAME_MODES.includes(saved.names) ? saved.names : "main";
   for (const b of document.querySelectorAll("[data-names]")) b.setAttribute("aria-pressed", String(b.dataset.names === state.names));
   setGroup(saved.group);

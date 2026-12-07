@@ -62,7 +62,7 @@ export function fitsByZone(fits) {
   return out;
 }
 
-export function buildCatalog(areas, places, shapesFile, links = [], { ships = [], entrances = [], fits = null } = {}) {
+export function buildCatalog(areas, places, shapesFile, links = [], { ships = [], entrances = [], fits = null, exits = null } = {}) {
   const shapes = shapesFile.shapes || {};
   const fitOf = fitsByZone(fits);
   const byId = new Map(areas.map((a) => [String(a.id), a]));
@@ -127,6 +127,14 @@ export function buildCatalog(areas, places, shapesFile, links = [], { ships = []
     });
   }
   zones.sort((a, b) => a.id - b.id);
+  // where each way out of an area is, in game coordinates: gates [[to, x, z, kind, ax?, az?]] (tools/links.json exits,
+  // ax / az where a zone line lands you in the next area;
+  // the page puts them on the world map with zone.fit, else inside the outline by the area's extent)
+  const known = new Set(zones.map((z) => z.id));
+  for (const z of zones) {
+    const rows = (exits?.[z.id] || []).filter((e) => e[0] !== z.id && known.has(e[0]));
+    if (rows.length) z.gates = rows.map(([to, x, , gz, kind, ...at]) => [to, x, gz, kind, ...at]);
+  }
   // zone-line links between two areas that are both in the catalogue
   const ids = new Set(zones.map((z) => z.id));
   // each link with where the two areas meet on the map, when both are drawn and touch: [a, b] or [a, b, [x, y]]

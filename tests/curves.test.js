@@ -36,3 +36,11 @@ test("borderPoint finds where two drawn areas meet, or nothing when they are far
   assert.equal(borderPoint(left, far), null);
   assert.deepEqual(borderPoint(left, [[[140, 0], [240, 0], [240, 100], [140, 100]]]), [120, 0]); // close: midpoint
 });
+
+test("a route step can pass through several points (both ends of a zone line)", () => {
+  const chain = routeChain([{ at: [0, 0] }, { at: [100, 0], via: [[40, 5], [60, 5]] }]);
+  assert.equal(chain.length, 1);
+  assert.equal((chain[0].d.match(/C/g) || []).length, 3);
+  assert.match(chain[0].d, /40 5C/);
+  assert.match(chain[0].d, /60 5C/);
+});

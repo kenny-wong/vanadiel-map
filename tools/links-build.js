@@ -15,13 +15,15 @@ export function parseZonelineList(yaml) {
   for (const line of yaml.split(/\r?\n/)) {
     if (/^\S/.test(line)) inBlock = /^zonelines:/.test(line); // a new top-level key ends the block
     if (!inBlock) continue;
-    if (/^ {2}\S/.test(line)) out.push((cur = { to: null, from: null }));
+    if (/^ {2}\S/.test(line)) out.push((cur = { to: null, from: null, at: null }));
     const to = line.match(/^\s+to:\s*([a-z0-9_]+)/);
-    const from = line.match(/^\s+from:\s*\[([^\]]*)\]/);
     if (cur && to) cur.to = to[1];
-    if (cur && from) {
-      const n = from[1].split(",").map(Number);
-      if (n.length >= 3 && n.slice(0, 3).every(Number.isFinite)) cur.from = n.slice(0, 3);
+    // from: where the line is in this zone; at: where it lands you in the next one (x, y, z[, rotation])
+    for (const key of ["from", "at"]) {
+      const m = line.match(new RegExp(String.raw`^\s+${key}:\s*\[([^\]]*)\]`));
+      if (!cur || !m) continue;
+      const n = m[1].split(",").map(Number);
+      if (n.length >= 3 && n.slice(0, 3).every(Number.isFinite)) cur[key] = n.slice(0, 3);
     }
   }
   return out.filter((z) => z.to);

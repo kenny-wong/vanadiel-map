@@ -84,7 +84,7 @@ quest.sections = {
 test("zone line exits and ship runs come out of zone.yaml", async () => {
   const { pairRuns, parseTransport, parseZonelineList } = await import("../tools/links-build.js");
   const yaml = "zonelines:\n\n  z2x0:\n    from:  [-444.042, -16.166, -240.077]\n    to:    jugner_forest\n    at:    [584.034, -8.476, 558.296, 3.141593]\n\ntransport:\n  ship: 17793088\n  runs:\n    selbina_mhaura_boat:\n      door: _6ww\n      dock: [9.294, 0.000, -69.775, 0]\n      voyage:\n        - ship_bound_for_selbina\n        - ship_bound_for_selbina_pirates\n      every:     1152\n      phases:\n        - state:     arriving\n";
-  assert.deepEqual(parseZonelineList(yaml), [{ to: "jugner_forest", from: [-444.042, -16.166, -240.077] }]);
+  assert.deepEqual(parseZonelineList(yaml), [{ to: "jugner_forest", from: [-444.042, -16.166, -240.077], at: [584.034, -8.476, 558.296] }]);
   const runs = parseTransport(yaml);
   assert.deepEqual(runs, [{ run: "selbina_mhaura_boat", door: "_6ww", voyage: ["ship_bound_for_selbina", "ship_bound_for_selbina_pirates"] }]);
   const pairs = pairRuns([
@@ -121,4 +121,12 @@ test("tools/map-fits.json: every fit is a known area with sane numbers", () => {
     assert.ok(ax > 0.2 && ax < 0.35 && Math.abs(az + ax) < 1e-9, `area ${id}: scale ${ax}, ${az}`);
     assert.ok(bx > 0 && bx < 14400 && bz > 0 && bz < 6000, `area ${id}: offset ${bx}, ${bz}`);
   }
+});
+
+test("the catalogue keeps each area's ways out in game coordinates, with where a zone line lands you", () => {
+  const areas = [100, 101].map((id) => ({ id, name: `A${id}`, expansion: "original", kind: "field" }));
+  const exits = { 100: [[101, 10, 0, 20, "walk", 30, 40], [100, 1, 0, 1, "walk"], [999, 1, 0, 1, "walk"]], 101: [[100, 5, 1, 6, "boat"]] };
+  const out = buildCatalog(areas, {}, { shapes: {} }, [], { exits });
+  assert.deepEqual(out.zones.find((z) => z.id === 100).gates, [[101, 10, 20, "walk", 30, 40]]);
+  assert.deepEqual(out.zones.find((z) => z.id === 101).gates, [[100, 5, 6, "boat"]]);
 });

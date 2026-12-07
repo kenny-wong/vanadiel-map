@@ -14,6 +14,7 @@ const links = read("tools/links.json");
 const out = buildCatalog(areas, read("tools/places.json"), read("public/data/zone-shapes.json"), links.links, {
   ships: links.ships,
   entrances: [...(links.maws || []), ...read("tools/entrances.json").entrances.map((e) => e.slice(0, 5))],
+  exits: links.exits,
   fits: existsSync(new URL("tools/map-fits.json", root)) ? read("tools/map-fits.json") : null,
 });
 writeFileSync(new URL("public/data/zones.json", root), JSON.stringify(out));
