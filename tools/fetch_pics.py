@@ -9,7 +9,9 @@ The pictures are screenshots of Final Fantasy XI (c) Square Enix uploaded to BG 
 go into the git-ignored public/game/ folder and never into git:
     public/game/pics/<file>.webp
     public/game/pics.json     {"src": "BG Wiki", "url": "https://www.bg-wiki.com/ffxi/",
-                               "nm": {name: [file, page title, "own" | "family"]}}
+                               "nm": {name: [file, page title, "own" | "family", "cut" | "box"]}}
+The monster is cut out of a plain white or black backdrop (transparent, trimmed: "cut"); a screenshot is kept as it
+is ("box"). The fetched pictures are kept in .cache/pics-raw/, so changing the cut needs no new requests.
 
 Polite: titles are asked 50 at a time and pictures are fetched one at a time with a pause. Pictures already saved are
 kept (delete public/game/pics/ to fetch them all again).
@@ -25,10 +27,13 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "public" / "game"
+RAW = ROOT / ".cache" / "pics-raw"   # the pictures as fetched, so they can be cut again without asking twice
 API = "https://www.bg-wiki.com/api.php"
 WIKI = "https://www.bg-wiki.com/ffxi/"
 AGENT = "VanadielAtlas/1.8 (unofficial fan map; one-off picture fetch)"
@@ -38,6 +43,32 @@ SKIP = re.compile(r"(icon|description|qmark|aggro|ffxidb|atma|check|damage|blunt
                   r"copy image|passive|markers|^file:blue\.|(^|[\s_:])map([\s_.]|$)|\.gif$|\.svg$|logo|banner|button|arrow)", re.I)
 
 MODEL = re.compile(r"^[A-Za-z' -]+ \d+$")  # a model picture: "Wyrm 4", "Dragon 2"
+
+
+def cut_out(im):
+    """(picture, cut): the monster cut out of a plain white or black backdrop (the backdrop made transparent and the
+    picture trimmed to the monster), or the picture as it is when its edge is not a plain backdrop (a screenshot)."""
+    rgb = np.asarray(im.convert("RGB")).astype(np.int16)
+    lo, hi = rgb.min(2), rgb.max(2)
+    for plain in (lo > 228, hi < 24):          # white, then black backdrop
+        ring = np.r_[plain[0], plain[-1], plain[:, 0], plain[:, -1]]
+        if ring.mean() < 0.85:
+            continue
+        lbl, _ = ndimage.label(plain)
+        outside = set(np.unique(np.r_[lbl[0], lbl[-1], lbl[:, 0], lbl[:, -1]]).tolist()) - {0}
+        back = np.isin(lbl, list(outside))
+        if back.mean() > 0.97 or back.mean() < 0.1:
+            continue
+        alpha = Image.fromarray(np.where(back, 0, 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))
+        alpha = alpha.filter(ImageFilter.GaussianBlur(0.7))
+        out = im.convert("RGB")
+        out.putalpha(alpha)
+        box = alpha.point(lambda v: 255 if v > 40 else 0).getbbox()
+        if box:
+            x0, y0, x1, y1 = box
+            out = out.crop((max(0, x0 - 2), max(0, y0 - 2), min(im.width, x1 + 2), min(im.height, y1 + 2)))
+        return out, True
+    return im.convert("RGB"), False
 
 
 def get(url, tries=3):
@@ -149,13 +180,18 @@ def main():
         f, whose = got
         name = re.sub(r"[^a-z0-9]+", "-", f.split(":", 1)[1].rsplit(".", 1)[0].lower()).strip("-") + ".webp"
         out = GAME / "pics" / name
-        if not out.exists():
-            im = Image.open(io.BytesIO(get(urls[f]))).convert("RGB")
+        raw = RAW / name.replace(".webp", ".png")
+        if not raw.exists():
+            RAW.mkdir(parents=True, exist_ok=True)
+            Image.open(io.BytesIO(get(urls[f]))).convert("RGB").save(raw)
+            time.sleep(args.wait)
+        if not out.exists() or out.stat().st_mtime < raw.stat().st_mtime:
+            im, _ = cut_out(Image.open(raw))
             if im.width > WIDTH:
                 im = im.resize((WIDTH, round(im.height * WIDTH / im.width)), Image.LANCZOS)
-            im.save(out, "WEBP", quality=80, method=6)
-            time.sleep(args.wait)
-        index[n] = [name, page, whose]
+            im.save(out, "WEBP", quality=82, method=6)
+        cut = Image.open(out).mode == "RGBA"
+        index[n] = [name, page, whose, "cut" if cut else "box"]
     (GAME / "pics.json").write_text(json.dumps({"src": "BG Wiki", "url": WIKI, "nm": index}, ensure_ascii=False,
                                                separators=(",", ":")), encoding="utf-8")
     used = {v[0] for v in index.values()}

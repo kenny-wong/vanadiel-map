@@ -5,6 +5,7 @@ import {
   fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets,
 } from "./mobs.js";
 import { bbox } from "./catalog.js";
+import { declutter } from "./labels.js";
 import { span } from "./points.js";
 
 const PAGE = 80; // library entries drawn at a time
@@ -70,6 +71,9 @@ export function setupMonsters(ctx) {
     if (!p.at && z.shape) p.at = placeOnShape(raw.zones[p.zone]?.ext, bbox(z.shape), z.shape, z.at, p.x, p.z);
     if (!p.at && z.at) ringN.set(p.zone, (ringN.get(p.zone) || 0) + 1);
   }
+  // the big NMs are picture cards with their name: a ring that holds one is wider
+  const isBig = (p) => p.kind === "hnm" || p.kind === "pop";
+  const ringBig = new Set(places.filter((p) => !p.at && isBig(p)).map((p) => p.zone));
   const ringI = new Map();
   for (const p of places) {
     const z = byId.get(p.zone);
@@ -77,25 +81,27 @@ export function setupMonsters(ctx) {
     const i = ringI.get(p.zone) || 0;
     ringI.set(p.zone, i + 1);
     p.at = z.at;
-    p.off = ringOffsets(ringN.get(p.zone))[i];
+    p.off = ringOffsets(ringN.get(p.zone), ringBig.has(p.zone) ? 52 : 20)[i];
   }
   const kpIcon = (p) => (p.kind === "hnm" || p.kind === "pop" ? iconOf(...familyOf(p.sp)) : `k-${p.kind}`);
   // pictures of the big NMs (game/pics.json from tools/fetch_pics.py: BG Wiki's screenshots), by name
+  // ("cut": the monster cut out of its backdrop, shown bare; "box": a screenshot, shown framed)
   const picOf = (name) => {
     const f = ctx.pics?.nm?.[name];
-    return f ? `game/pics/${encodeURIComponent(f[0])}` : null;
+    return f ? { src: `game/pics/${encodeURIComponent(f[0])}`, cut: f[3] === "cut" } : null;
   };
   api.picHtml = (name) => {
-    const src = picOf(name);
-    return src ? `<img class="tip-pic" src="${src}" alt="" loading="lazy"><span class="tip-src">${esc(tr("picFrom", { src: ctx.pics.src || "BG Wiki" }))}</span>` : "";
+    const pic = picOf(name);
+    return pic ? `<img class="tip-pic${pic.cut ? " pic-cut" : ""}" src="${pic.src}" alt="" loading="lazy"><span class="tip-src">${esc(tr("picFrom", { src: ctx.pics.src || "BG Wiki" }))}</span>` : "";
   };
   const kpEls = [];
   places.forEach((p, i) => {
     if (!p.at) return;
     const b = document.createElement("button");
     b.type = "button";
-    const pic = p.kind === "hnm" || p.kind === "pop" ? picOf(p.name) : null;
-    b.className = `kp kp-${p.kind}${TP_KINDS.has(p.kind) ? " kp-tp" : ""}${p.exact ? " exact" : ""}${pic ? " has-pic" : ""}`;
+    const pic = isBig(p) ? picOf(p.name) : null;
+    const look = !isBig(p) ? "" : pic ? (pic.cut ? " kp-card pic-cut" : " kp-card pic-box") : " kp-card pic-none";
+    b.className = `kp kp-${p.kind}${TP_KINDS.has(p.kind) ? " kp-tp" : ""}${p.exact ? " exact" : ""}${look}`;
     b.dataset.kp = String(i);
     b.style.left = `${p.at[0]}px`;
     b.style.top = `${p.at[1]}px`;
@@ -103,7 +109,9 @@ export function setupMonsters(ctx) {
       b.style.setProperty("--dx", `${p.off[0]}px`);
       b.style.setProperty("--dy", `${p.off[1]}px`);
     }
-    b.innerHTML = pic ? `<img class="kp-pic" src="${pic}" alt="" loading="lazy" draggable="false">` : icon(kpIcon(p), "kp-ico");
+    const face = pic ? `<img class="kp-pic" src="${pic.src}" alt="" loading="lazy" draggable="false">` : `<span class="kp-face">${icon(kpIcon(p), "kp-ico")}</span>`;
+    b.innerHTML = isBig(p) ? `${face}<span class="kp-name"><b>${esc(tr(`kpTag_${p.kind}`))}</b>${esc(p.name)}</span>` : icon(kpIcon(p), "kp-ico");
+    if (isBig(p)) b.setAttribute("aria-label", `${tr(`k_${p.kind}`)}: ${p.name}`);
     kpLayer.append(b);
     kpEls.push({ p, el: b });
   });
@@ -132,7 +140,28 @@ export function setupMonsters(ctx) {
       const z = byId.get(p.zone);
       el.classList.toggle("off", !state.kp[p.kind] || !state.exps.has(z.exp) || !ctx.layerOn(z));
     }
+    api.declutterSoon?.();
     if (api.focus) drawFocus();
+  };
+
+  // cards that overlap on screen: the one that matters more (an HNM, at its exact spot) keeps its name, the others
+  // show only their picture (labels.js declutter, the same rule as the names on the map)
+  let declutterTimer = 0;
+  api.declutter = () => {
+    const cards = kpEls.filter(({ p, el }) => isBig(p) && !el.classList.contains("off"));
+    for (const { el } of cards) el.classList.remove("no-name");
+    const items = [];
+    cards.forEach(({ p, el }, i) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) return;
+      items.push({ key: i, x: r.left, y: r.top, w: r.width, h: r.height, prio: (p.kind === "hnm" ? 2 : 1) + (p.exact ? 0.5 : 0) });
+    });
+    const shown = declutter(items, 2);
+    for (const it of items) if (!shown.has(it.key)) cards[it.key].el.classList.add("no-name");
+  };
+  api.declutterSoon = () => {
+    clearTimeout(declutterTimer);
+    declutterTimer = setTimeout(api.declutter, 140);
   };
 
   function kpTip(p) {
@@ -424,6 +453,10 @@ export function setupMonsters(ctx) {
   };
   api.applyLanguage = () => {
     picCredit();
+    for (const { p, el } of kpEls) {
+      const tag = el.querySelector(".kp-name b");
+      if (tag) tag.textContent = tr(`kpTag_${p.kind}`);
+    }
     fillEco();
     renderKeySwitches();
     renderLibrary();

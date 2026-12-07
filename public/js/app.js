@@ -319,6 +319,7 @@ async function main() {
       }
       updateLabels();
       placePointer();
+      if (lib.ok) lib.declutterSoon();
     });
   }
 
