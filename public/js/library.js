@@ -2,10 +2,10 @@
 // The words and sums are in mobs.js (DOM-free, tested); this wires them to the page. app.js passes what it shares.
 import {
   ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, conOf, detectsOf, ecoName, expandMobs, huntBand,
-  fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets, ringRadius,
+  fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeExp, placeOnShape, rankHunting, ringOffsets, ringRadius,
   itemWords, ringTurn, strongestByGroup, studyLinks, turned, VOID_MAP_TIER, voidLadder, voidSource,
 } from "./mobs.js";
-import { abyssiteName } from "./i18n.js";
+import { abyssiteName, expName } from "./i18n.js";
 import { bbox } from "./catalog.js";
 import { declutter } from "./labels.js";
 import { dropText, nmKindName, span, spawnLines } from "./points.js";
@@ -152,7 +152,10 @@ export function setupMonsters(ctx) {
     return r && r !== "Abyssea" ? r : null;
   };
   const groupOf = (p) => (regionOf(p) ? `r:${regionOf(p)}` : `z:${p.zone}`);
-  const topOf = strongestByGroup(places, groupOf);
+  // (picked among the NMs of the expansions shown, again whenever they change: with only the Original release on,
+  // the wyrms and kings are hidden, so the star goes to the strongest left)
+  const expShown = (p) => state.exps.has(placeExp(p, byId.get(p.zone)));
+  let topOf = strongestByGroup(places.filter(expShown), groupOf);
   const isTop = (p) => topOf.get(groupOf(p)) === p;
   const topWhere = (p) => (regionOf(p) ? ctx.regionLabel?.(regionOf(p)) || regionOf(p) : ctx.nameOf(byId.get(p.zone)));
   const kpIcon = (p) => (isBig(p) ? iconOf(...familyOf(p.sp)) : `k-${p.kind}`);
@@ -222,13 +225,16 @@ export function setupMonsters(ctx) {
   });
   $("keyBox").hidden = !places.length;
 
-  // shown when its kind is on and its area's expansion is (teleports hide when zoomed far out, in the stylesheet).
+  // shown when its kind is on and its expansion is: an NM's own, as the World monitor counts it (Vrtra came with
+  // Promathia though it lives in an Original area), else its area's (teleports hide when zoomed far out, in the
+  // stylesheet).
   // The Cities / Dungeons / other switches don't hide them: key places have their own switches, and half the HNMs
   // (Serket in Garlaige Citadel...) live in dungeons.
   api.update = () => {
+    topOf = strongestByGroup(places.filter(expShown), groupOf);
     for (const { p, el } of kpEls) {
-      const z = byId.get(p.zone);
-      el.classList.toggle("off", !state.kp[p.kind] || !state.exps.has(z.exp));
+      el.classList.toggle("off", !state.kp[p.kind] || !expShown(p));
+      el.classList.toggle("kp-top", isTop(p));
     }
     layoutRings();
     api.declutterSoon?.();
@@ -316,6 +322,12 @@ export function setupMonsters(ctx) {
     nmCard.style.left = `${x}px`;
     nmCard.style.top = `${y}px`;
   }
+  // the expansion the NM counts under, and its area's when that is older (Vrtra: Promathia, in an Original area)
+  const nmExpHtml = (p, z) => {
+    const e = placeExp(p, z);
+    if (!e) return "";
+    return esc(expName(e, L())) + (z?.exp && z.exp !== e ? `<small>${esc(tr("nmExpArea", { e: expName(z.exp, L()) }))}</small>` : "");
+  };
   function nmHtml(p, d) {
     const z = byId.get(p.zone);
     const [fam, eco] = familyOf(p.sp);
@@ -364,6 +376,7 @@ export function setupMonsters(ctx) {
       </header>
       <dl class="nm-facts">
         ${fact("nmArea", `<button type="button" class="link-btn" id="nmGo">${esc(ctx.nameOf(z))}</button>${p.grid && p.kind !== "void" ? ` · ${esc(p.grid)}` : ""}<small>${esc(p.kind === "void" ? vwTierKi(p) : tr(p.exact ? "spotExact" : "spotNear"))}</small>`)}
+        ${fact("nmExp", nmExpHtml(p, z))}
         ${fact("nmLevel", esc(lv))}
         ${fact("nmHp", p.hp ? esc(Number(p.hp).toLocaleString()) : "")}
         ${fact("nmJobs", nm?.j?.length ? esc(nm.j.map((j) => j.toUpperCase()).join(" / ")) : "")}

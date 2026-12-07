@@ -192,6 +192,8 @@ export const STRINGS = {
   nmArea: { en: "Area", ja: "エリア" },
   nmLevel: { en: "Level", ja: "レベル" },
   nmHp: { en: "HP", ja: "HP" },
+  nmExp: { en: "Expansion", ja: "拡張" },
+  nmExpArea: { en: "added later; its area is from {e}", ja: "後から追加（エリアは{e}）" },
   nmJobs: { en: "Jobs", ja: "ジョブ" },
   nmAppears: { en: "How it appears", ja: "出現方法" },
   nmBehave: { en: "Behaviour", ja: "行動" },

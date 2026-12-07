@@ -54,6 +54,26 @@ def load_nms(server=None):
     return doc
 
 
+# The monitor's expansion ids -> the atlas's chips. The 2009 add-on scenarios (only their years are known) go with
+# Wings of the Goddess, the last full expansion before them, as the atlas has no chips of their own.
+ATLAS_EXP = {"orig": "original", "rotz": "zilart", "acp": "wotg", "amk": "wotg", "asa": "wotg"}
+
+
+def nm_era(nm, zones):
+    """The expansion an NM counts under, worked out as the World monitor's NM list does (world_monitor_nms
+    catalogue()): the content its monster is tagged with, else its area's expansion; an NM that a version update added
+    later (Vrtra and the wyrms in 2004, the kings, Dynamis, ZNMs...) counts under the newest full expansion out on that
+    date. zones is nm_data.json's "zones". Returns the atlas's key."""
+    import world_monitor_nms as wmn  # noqa: E402  (the monitor's folder is on sys.path)
+    area = wmn.EXPANSION_ID.get((zones.get(str(nm["zone"])) or {}).get("exp"), "orig")
+    own = nm.get("content") in wmn.CONTENT_TAGS
+    era = nm["content"] if own else area
+    added = wmn.added_by_update(nm, wmn.nm_key(nm), own)
+    if added:
+        era = wmn.era_of(added["date"], era)
+    return ATLAS_EXP.get(era, era)
+
+
 def timing(nm):
     """The parts of an NM's timing the page words itself (in English or Japanese)."""
     t = nm.get("time") or {}

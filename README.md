@@ -60,7 +60,9 @@ area by the expansion that added it.
   where they overlap, the one that matters more keeps its name; the strongest of an area with several has a gold
   star; a click pins a card with its level, HP, jobs, how it appears, behaviour and drops, and links to BG Wiki and
   FFXIclopedia; a picture of your own for an NM goes in `source/nm-pics/<NM name>.png` (git-ignored) and is
-  used before the wiki's;
+  used before the wiki's; each NM follows the expansion filter by the expansion it came with, counted as the
+  World monitor does (the content its monster is tagged with, or the newest expansion out when a later version
+  update added it: Vrtra lives in an Original area but came in 2004, so it counts under Promathia);
   Voidwalker NMs (off to start): each of the 25 Voidwalker areas shows its boss (VW tag), whose card gives the
   area's whole ladder, tier by tier, with the abyssite that calls each one and where that abyssite comes from;
   "Voidwalker spots" on an area's map shows the spots where they hide;

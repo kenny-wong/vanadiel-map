@@ -377,8 +377,13 @@ export function keyPlaces(raw) {
   return (raw?.keys || []).map((k) => (k[0] === "tp"
     ? { kind: k[2], zone: k[1], name: k[3], x: k[4], z: k[5], grid: k[6] || "" }
     : { kind: k[0], zone: k[1], sp: k[2], name: k[3], x: k[4], z: k[5], grid: k[6] || "", lv: k[7], hp: k[8], window: k[9], ...(k[10] ? { lesser: true } : {}),
-      ...(k[11] ? { tier: k[11][0], ki: k[11][1], spots: k[11][2] } : {}) }));
+      ...(k[11] ? { tier: k[11][0], ki: k[11][1], spots: k[11][2] } : {}), ...(k[12] ? { exp: k[12] } : {}) }));
 }
+
+// The expansion a key place counts under: an NM's own (the World monitor's rule, from tools/extract_mobs.py: the
+// content its monster is tagged with, or the newest expansion out when a version update added it, so Vrtra in an
+// Original area is Promathia's), else its area's (teleports, and data built before 1.18.0).
+export const placeExp = (p, zone) => p.exp || zone?.exp;
 
 // The Voidwalker NMs: called with an abyssite at one of an area's hidden spots (tools/voidwalker.py). Tier 1 with the
 // clear abyssite (bought), 2 with the colourful, 3 (the area's own boss) with the path's colour, 4 (Yilbegan, in

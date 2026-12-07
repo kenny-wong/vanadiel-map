@@ -272,3 +272,19 @@ test("Voidwalker NMs: the keys carry tier and abyssite, the ladder goes by tier,
   const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
   for (const ki of VOID_KI) assert.ok(css.includes(`.vw-${ki} {`), `.vw-${ki} missing from style.css`);
 });
+
+test("an NM counts under its own expansion (the World monitor's rule), so Original alone has no Vrtra and its own star", async () => {
+  const { keyPlaces, placeExp, strongestByGroup } = await import("../public/js/mobs.js");
+  const tomb = { id: 190, exp: "original" };
+  const places = keyPlaces({ keys: [
+    ["hnm", 190, "wyrm", "Vrtra", 0, 0, "", [80, 80], 200000, [259200, 345600], 0, 0, "cop"],
+    ["hnm", 190, "x", "Ancient Ghost", 0, 0, "", [60, 60], 30000, [75600, 86400], 0, 0, "original"],
+    ["hnm", 190, "x", "Old Guard", 0, 0, "", [60, 60], 25000, [75600, 86400]], // built before 1.18.0: no expansion
+    ["tp", 190, "home", "Home Point #1", 0, 0, ""],
+  ] });
+  assert.deepEqual(places.map((p) => placeExp(p, tomb)), ["cop", "original", "original", "original"]);
+  const shown = (exps) => places.filter((p) => exps.has(placeExp(p, tomb)));
+  assert.deepEqual(shown(new Set(["original"])).map((p) => p.name), ["Ancient Ghost", "Old Guard", "Home Point #1"]);
+  assert.equal(strongestByGroup(shown(new Set(["original"]))).get(190).name, "Ancient Ghost");
+  assert.equal(strongestByGroup(shown(new Set(["original", "cop"]))).get(190).name, "Vrtra");
+});

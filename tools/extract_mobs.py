@@ -302,6 +302,7 @@ def main():
     crag_at = crags(server)
     species = species_info(mobdb.load_merged(server, ["ecosystems.yaml"]))
     nmdata = xp.load_nms(server)   # the World monitor's NM list, with tools/nm-fixes.json and the Voidwalker tiers
+    nm_zones = nmdata.get("zones") or {}
     big = {}
     for nm in nmdata.get("nms") or []:
         if nm["zone"] not in wanted:
@@ -435,10 +436,11 @@ def main():
             kind = "pop" if nm.get("kind") == "forcepop" or area_kind.get(zid) in ("instance", "battlefield") else "hnm"
             if nm.get("vw"):
                 kind = "void"   # a Voidwalker NM: called with an abyssite, at one of the area's spots
+            # then 1 = a lesser mark (a long window, not a big NM), the Voidwalker [tier, abyssite colour, spots] (or 0),
+            # and the expansion the NM counts under (the World monitor's rule: Vrtra is Promathia, not Original)
             keys_out.append([kind, zid, sp, nm["name"], None if cx is None else round(cx), None if cz is None else round(cz),
-                             (p[3] if p else ""), nm.get("lvl"), nm.get("hp"), t.get("timer") or t.get("window")]
-                            + ([1 if nm.get("lesser") else 0, nm["vw"]] if nm.get("vw")    # [tier, abyssite colour, spots]
-                               else [1] if nm.get("lesser") else []))   # 1 = a lesser mark (a long window, not a big NM)
+                             (p[3] if p else ""), nm.get("lvl"), nm.get("hp"), t.get("timer") or t.get("window"),
+                             1 if nm.get("lesser") else 0, nm.get("vw") or 0, xp.nm_era(nm, nm_zones)])
 
         # the area's extent in game units (from where its monsters and NPCs stand), to place key places inside its
         # outline on the world map
