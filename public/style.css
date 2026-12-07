@@ -828,3 +828,6 @@ body.lb-open .pt-tip { display: flex; }
 .gate.hot .gate-dot:not(.under) { stroke: var(--accent); stroke-width: calc(8px * var(--inv)); }
 .gate.hot .gate-dot.approx { stroke-width: calc(6px * var(--inv)); }
 .gate.hot .gate-dot.under { stroke-width: calc(11px * var(--inv)); }
+
+/* ---------- 1.10.1: the areas a selected area leads to stay on the map (layer switches, zoom) ---------- */
+#map .markers .marker.nb:not(.off) { display: block !important; }

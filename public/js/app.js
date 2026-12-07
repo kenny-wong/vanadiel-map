@@ -194,7 +194,7 @@ async function main() {
       if (road) lines += smoothPath(road);
       else if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 4) lines += linkPath(a.at, b.at, null, 0.08);
       for (const s of [a, b]) {
-        if (s.anchor) continue; // an area shown as a marker: the marker is the end
+        if (s.anchor || s.landing) continue; // a marker is its own end; a landing place is not a way out
         const d = `M${s.at[0]} ${s.at[1]}h0`;
         if (s.exact) dots += d;
         else approx += d;
@@ -306,8 +306,19 @@ async function main() {
 
   // Is an area's marker or shape on the map right now (filters, layer switches, zoom)?
   const layerOn = (z) => z.shape || $({ city: "showCities", dungeon: "showDungeons", other: "showOther" }[markerGroup(z)]).checked;
-  const isShown = (z, band) => state.exps.has(z.exp) && layerOn(z)
-    && (band !== "far" || z.kind === "city" || !!z.shape || z.id === state.selected || z.id === state.hover?.id);
+  // the areas the selected one leads to stay on the map whatever the layer switches and the zoom say, so that every
+  // one of its ways out has its line (as many as the exits on its own map)
+  const selNb = new Set();
+  function markNeighbours() {
+    for (const id of selNb) for (const el of els.get(id) || []) el.classList.remove("nb");
+    selNb.clear();
+    for (const o of state.selected != null ? neighbours.get(state.selected) || [] : []) {
+      selNb.add(o.id);
+      for (const el of els.get(o.id) || []) el.classList.add("nb");
+    }
+  }
+  const isShown = (z, band) => state.exps.has(z.exp) && (layerOn(z) || selNb.has(z.id))
+    && (band !== "far" || z.kind === "city" || !!z.shape || z.id === state.selected || z.id === state.hover?.id || selNb.has(z.id));
 
   function updateLabels() {
     if (state.names === "off") return;
@@ -777,6 +788,7 @@ async function main() {
     else if (id == null) state.cameFrom = null;
     if (state.selected != null) for (const el of els.get(state.selected) || []) el.classList.remove("sel");
     state.selected = id;
+    markNeighbours();
     const z = id != null ? byId.get(id) : null;
     if (!z) {
       $("info").hidden = true;

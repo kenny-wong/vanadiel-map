@@ -95,3 +95,49 @@ test("data/roads.json: every traced line between two fitted areas still matches 
   }
   assert.ok(checked >= 15, `only ${checked} lines checked`);
 });
+
+test("every way out of a fitted area is the end of exactly one line (as many dots as exits on its own map)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const data = JSON.parse(readFileSync(new URL("../public/data/zones.json", import.meta.url), "utf8"));
+  const byId = new Map(data.zones.map((z) => [z.id, z]));
+  const dots = new Map();
+  const seen = new Set();
+  const add = (a, b, kinds) => {
+    const za = byId.get(a), zb = byId.get(b);
+    if (!za?.at || !zb?.at || seen.has(`${a}-${b}`) || seen.has(`${b}-${a}`)) return;
+    seen.add(`${a}-${b}`);
+    for (const p of gateLinks(za, zb, kinds) || []) {
+      for (const [id, s] of [[a, p.a], [b, p.b]]) {
+        if (s.anchor || s.landing) continue;
+        const list = dots.get(id) || dots.set(id, []).get(id);
+        if (!list.some((q) => Math.hypot(q[0] - s.at[0], q[1] - s.at[1]) < 1)) list.push(s.at);
+      }
+    }
+  };
+  for (const [a, b] of data.links) add(a, b, walk);
+  for (const [a, b, kind] of [...data.ships, ...data.entrances]) add(a, b, new Set([kind]));
+  let checked = 0;
+  for (const z of data.zones) {
+    if (!z.fit || !z.gates) continue;
+    const want = z.gates.filter((g) => byId.get(g[0])?.at).length;
+    assert.equal((dots.get(z.id) || []).length, want, `${z.name}: ${want} ways out`);
+    checked++;
+  }
+  assert.ok(checked >= 40, `only ${checked} areas checked`);
+});
+
+test("a line that lands where there is no way back ends at a landing place, which is not a way out", () => {
+  const a = { id: 1, fit, at: [0, 0], gates: [[2, 0, 0, "walk", 500, 500]] };
+  const b = { id: 2, fit: [1, 3000, -1, 1000], at: [0, 0], gates: [] };
+  const [p] = gateLinks(a, b, walk);
+  assert.equal(p.b.landing, true);
+  assert.deepEqual(p.b.at, [3500, 500]);
+});
+
+test("roughly placed ways out that fall on one another are set apart", () => {
+  const loose = { id: 9, shape: square(0), at: [100, 1000], gates: [[2, 50, 0, "walk"], [2, 50, 0.1, "walk"], [2, 50, 0.2, "walk"]] };
+  const other = { id: 2, at: [900, 900], gates: [] };
+  const pairs = gateLinks(loose, other, walk, (id) => (id === 9 ? [0, -100, 100, 100] : null));
+  assert.equal(pairs.length, 3);
+  assert.equal(new Set(pairs.map((q) => q.a.at.join(","))).size, 3);
+});
