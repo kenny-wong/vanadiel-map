@@ -59,3 +59,39 @@ test("a route crosses through the way nearest its straight line on", () => {
   assert.deepEqual(pairMid(p), [1004, 1100]);
   assert.equal(bestPair([], [0, 0], [1, 1]), null);
 });
+
+test("a way with a line drawn on the base map follows it and ends where the line does", async () => {
+  const { applyRoads } = await import("../public/js/gates.js");
+  const pairs = gateLinks(west, east, walk);
+  const north = pairs.find((p) => p.a.at[1] === 900);
+  const rows = [[north.a.at[0], north.a.at[1], north.b.at[0], north.b.at[1], [998, 899, 1003, 880, 1010, 901]]];
+  const out = applyRoads(pairs, rows);
+  const got = out.find((p) => p.road);
+  assert.deepEqual(got.road, [[998, 899], [1003, 880], [1010, 901]]);
+  assert.deepEqual(got.a.at, [998, 899]);
+  assert.deepEqual(got.b.at, [1010, 901]);
+  assert.equal(out.filter((p) => p.road).length, 1); // the south way keeps its own ends
+  assert.equal(applyRoads(pairs, null), pairs);
+});
+
+test("data/roads.json: every traced line between two fitted areas still matches a way the page draws", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+  const data = read("../public/data/zones.json"), roads = read("../public/data/roads.json");
+  const byId = new Map(data.zones.map((z) => [z.id, z]));
+  let checked = 0;
+  for (const [key, rows] of Object.entries(roads)) {
+    const [a, b] = key.split("-").map(Number);
+    const za = byId.get(a), zb = byId.get(b);
+    assert.ok(za && zb, `roads.json: unknown areas ${key}`);
+    if (!za.fit || !zb.fit) continue; // roughly placed ends need the game data (mobs.json) to compare
+    const pairs = gateLinks(za, zb, null);
+    for (const [ax, ay, bx, by, flat] of rows) {
+      assert.ok(flat.length >= 4 && flat.length % 2 === 0, `${key}: a line needs points`);
+      const hit = pairs.some((p) => Math.abs(p.a.at[0] - ax) < 0.6 && Math.abs(p.a.at[1] - ay) < 0.6 && Math.abs(p.b.at[0] - bx) < 0.6 && Math.abs(p.b.at[1] - by) < 0.6);
+      assert.ok(hit, `${key}: stale line (run node tools/dump-gates.js and python tools/make_roads.py)`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 15, `only ${checked} lines checked`);
+});

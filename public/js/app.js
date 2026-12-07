@@ -9,8 +9,8 @@ import { declutter, edgePointer, labelPriority } from "./labels.js";
 import { areaName, expName, kindName, otherName, pickLang, regionName, t } from "./i18n.js";
 import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines } from "./points.js";
 import { buildGraph, exitsTowards, findRoute } from "./routes.js";
-import { linkPath, routeChain } from "./curves.js";
-import { bestPair, gateLinks, pairMid } from "./gates.js";
+import { linkPath, routeChain, smoothPath } from "./curves.js";
+import { applyRoads, bestPair, gateLinks, pairMid } from "./gates.js";
 import { setupMonsters } from "./library.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -84,9 +84,10 @@ let lib = { ok: false }; // the monster library (library.js), once the data is i
 
 async function main() {
   // game/ is made on this PC from the FFXI client (tools/extract_game.py); the page works without it
-  const [info, data, names, gameMaps, pointsIndex, exitsData, mobsData, picsData] = await Promise.all([
+  const [info, data, roadsData, names, gameMaps, pointsIndex, exitsData, mobsData, picsData] = await Promise.all([
     getJson("tiles/info.json"),
     getJson("data/zones.json"),
+    getJson("data/roads.json"), // ways traced along the grey lines drawn on the base map (tools/make_roads.py)
     getJson("game/names.json"),
     getJson("game/maps.json"),
     getJson("game/points.json"), // {zone: [NMs, quest NPCs, mission NPCs]} (tools/extract_points.py)
@@ -185,11 +186,13 @@ async function main() {
   const extOf = (id) => mobsData?.zones?.[id]?.ext || null;
   const linkOf = new Map(); // "a-b" -> the link object (both ways round)
   const gateFor = (za, zb, kinds, cls) => {
-    const pairs = gateLinks(za, zb, kinds, extOf);
+    // a way with a grey line drawn for it on the base map follows that line, ending where the line does
+    const pairs = applyRoads(gateLinks(za, zb, kinds, extOf), roadsData?.[`${za.id}-${zb.id}`]);
     if (!pairs) return null;
     let lines = "", dots = "", approx = "";
-    for (const { a, b } of pairs) {
-      if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 4) lines += linkPath(a.at, b.at, null, 0.08);
+    for (const { a, b, road } of pairs) {
+      if (road) lines += smoothPath(road);
+      else if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 4) lines += linkPath(a.at, b.at, null, 0.08);
       for (const s of [a, b]) {
         if (s.anchor) continue; // an area shown as a marker: the marker is the end
         const d = `M${s.at[0]} ${s.at[1]}h0`;
@@ -1002,6 +1005,7 @@ async function main() {
     const l = linkOf.get(`${from}-${to}`);
     if (za?.at && zb?.at && l?.gate) {
       const p = bestPair(l.gate.pairs, za.at, zb.at);
+      if (p?.road) return l.a === za ? p.road : [...p.road].reverse();
       if (p) {
         const [inFrom, inTo] = l.a === za ? [p.a.at, p.b.at] : [p.b.at, p.a.at];
         return Math.hypot(inFrom[0] - inTo[0], inFrom[1] - inTo[1]) < 12 ? [pairMid(p)] : [inFrom, inTo];

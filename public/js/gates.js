@@ -91,6 +91,22 @@ export function gateLinks(za, zb, kinds, extOf = () => null) {
   return out.length ? out : null;
 }
 
+// Ways that follow a line drawn on the base map (data/roads.json, tools/make_roads.py): rows [ax, ay, bx, by, [x, y,
+// x, y, ...]] hold a pair's two ends as gateLinks places them and the drawn line. A matching pair gets `road`
+// ([[x, y], ...] from its a end to its b end) and its ends moved to the line's ends, where the areas are really left.
+export function applyRoads(pairs, rows, tol = 0.6) {
+  if (!pairs || !rows?.length) return pairs;
+  const near = (p, x, y) => Math.abs(p[0] - x) <= tol && Math.abs(p[1] - y) <= tol;
+  return pairs.map((p) => {
+    const row = rows.find(([ax, ay, bx, by]) => near(p.a.at, ax, ay) && near(p.b.at, bx, by));
+    const flat = row?.[4];
+    if (!flat || flat.length < 4) return p;
+    const road = [];
+    for (let i = 0; i + 1 < flat.length; i += 2) road.push([flat[i], flat[i + 1]]);
+    return { a: { ...p.a, at: road[0], exact: true }, b: { ...p.b, at: road[road.length - 1], exact: true }, road };
+  });
+}
+
 // The middle of a pair (where a route crosses from one area into the next).
 export const pairMid = ({ a, b }) => [(a.at[0] + b.at[0]) / 2, (a.at[1] + b.at[1]) / 2];
 

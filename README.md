@@ -17,6 +17,8 @@ area by the expansion that added it.
   taken from the LandSandBoat server's zone data. With **Each zone line where it really is** (on by default) every
   zone line, ship door and maw is drawn at its own spot, joined to where it lands you in the next area; off, one
   curve per pair of areas. Either way, the selected or pointed-at area shows its own zone lines, lit up.
+  Where the base map itself draws a grey line between two areas (a thin road, or a dotted line to a dungeon), the
+  connection follows that line and ends where it does; the rest keep a plain curve.
 - **Names on the map** in the page's language, or both languages; region names when zoomed out, more area
   names as you zoom in, never overlapping.
 - Search any of the ~290 areas (`/`), open the full list (grouped like the map, each area in both languages),
@@ -116,6 +118,7 @@ World monitor does it (the picture, then the heights).
 | `public/data/zone-shapes.json` | `python tools/make_zones.py` | One outline per drawn zone |
 | `tools/areas.json` | by hand | Every area: name, expansion, type, region, parent |
 | `tools/quest-npcs.json` | `node tools/build-quest-npcs.js [server folder]` | The NPCs quests and missions use, with their positions |
+| `public/data/roads.json` | `node tools/dump-gates.js && python tools/make_roads.py [--review]` | The connections that follow a grey line drawn on the base map: the line traced from the picture (after a change to the zone lines or the map fits, run it again) |
 | `tools/links.json` | `node tools/build-links.js [server folder]` | Zone lines (with where each exit is), boat / airship runs with their boarding doors, Cavernous Maws, from the server's zone data and `maws.lua` |
 | `tools/entrances.json` | by hand | Other ways in (Adoulin waypoint, Swirling Vortices, a few doors), each from its script |
 | `tools/map-fits.json` | `python tools/fit_maps.py` (then reviewed by hand) | For each area drawn on the base map, how game x / z become world-map pixels |
