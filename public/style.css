@@ -831,3 +831,20 @@ body.lb-open .pt-tip { display: flex; }
 
 /* ---------- 1.10.1: the areas a selected area leads to stay on the map (layer switches, zoom) ---------- */
 #map .markers .marker.nb:not(.off) { display: block !important; }
+
+/* ---------- 1.11.0: what the connection lines mean (legend), and what one is (tooltip on the line) ---------- */
+.gate-hit { stroke: transparent; stroke-width: calc(12px * var(--inv)); stroke-linecap: round; fill: none; pointer-events: stroke; cursor: help; }
+.tip-role.own { color: var(--accent); }
+.line-legend { margin: 2px 0 6px 22px; font-size: 12.5px; color: var(--ink-2); }
+.line-legend summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.line-legend ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 5px; }
+.line-legend li { display: grid; grid-template-columns: 30px 1fr; align-items: center; column-gap: 8px; line-height: 1.3; }
+.ll { display: block; width: 28px; height: 0; border-top: 3px solid #fffdf5; border-radius: 2px; }
+.ll-own { border-top-color: var(--accent); }
+.ll-era { border-top-width: 2.5px; }
+.ll-other { border-top-width: 1.5px; opacity: .5; }
+.ll-walk { border-top-width: 2px; opacity: .85; }
+.ll-warp { border-top: 2.5px dashed #e9c2ff; }
+.ll-ship { border-top: 2.5px dashed #9fd3ff; }
+.ll-dot { width: 9px; height: 9px; border: 2px solid #1f1a12; border-radius: 50%; background: var(--accent); justify-self: center; }
+.ll-note { margin: 6px 0 0; color: var(--ink-3); }

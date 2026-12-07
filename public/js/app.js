@@ -185,14 +185,19 @@ async function main() {
   gateG.setAttribute("class", "gates");
   const extOf = (id) => mobsData?.zones?.[id]?.ext || null;
   const linkOf = new Map(); // "a-b" -> the link object (both ways round)
-  const gateFor = (za, zb, kinds, cls) => {
+  const gateInfo = []; // every way drawn: { a, b, kind, pair } (the index is on its hit path, for the tooltip)
+  const gateFor = (za, zb, kinds, cls, kind = "walk") => {
     // a way with a grey line drawn for it on the base map follows that line, ending where the line does
     const pairs = applyRoads(gateLinks(za, zb, kinds, extOf), roadsData?.[`${za.id}-${zb.id}`]);
     if (!pairs) return null;
-    let lines = "", dots = "", approx = "";
-    for (const { a, b, road } of pairs) {
-      if (road) lines += smoothPath(road);
-      else if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 4) lines += linkPath(a.at, b.at, null, 0.08);
+    let lines = "", dots = "", approx = "", hits = "";
+    for (const pair of pairs) {
+      const { a, b, road } = pair;
+      const d = road ? smoothPath(road) : Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 4 ? linkPath(a.at, b.at, null, 0.08) : "";
+      lines += d;
+      // a wide unseen path over the line and its two ends takes the pointer (what the line is, on hover)
+      hits += `<path class="gate-hit" data-gate="${gateInfo.length}" d="${d}M${a.at[0]} ${a.at[1]}h0M${b.at[0]} ${b.at[1]}h0"/>`;
+      gateInfo.push({ a: za, b: zb, kind, pair });
       for (const s of [a, b]) {
         if (s.anchor || s.landing) continue; // a marker is its own end; a landing place is not a way out
         const d = `M${s.at[0]} ${s.at[1]}h0`;
@@ -202,7 +207,7 @@ async function main() {
     }
     const g = document.createElementNS(SVGNS, "g");
     g.setAttribute("class", `gate ${cls}`);
-    g.innerHTML = `<path class="gate-line under" d="${lines}"/><path class="gate-line" d="${lines}"/><path class="gate-dot under" d="${dots}${approx}"/><path class="gate-dot" d="${dots}"/><path class="gate-dot approx" d="${approx}"/>`;
+    g.innerHTML = `<path class="gate-line under" d="${lines}"/><path class="gate-line" d="${lines}"/><path class="gate-dot under" d="${dots}${approx}"/><path class="gate-dot" d="${dots}"/><path class="gate-dot approx" d="${approx}"/>${hits}`;
     gateG.append(g);
     return { el: g, pairs };
   };
@@ -250,7 +255,7 @@ async function main() {
     ln.setAttribute("d", linkPath(za.at, zb.at, null, kind === "boat" || kind === "airship" ? 0.2 : 0.15));
     ln.setAttribute("class", `link way way-${kind}`);
     linkG.append(ln);
-    if (!linkOf.has(`${a}-${b}`)) addLink({ a: za, b: zb, el: ln, gate: gateFor(za, zb, new Set([kind]), `way way-${kind}`) });
+    if (!linkOf.has(`${a}-${b}`)) addLink({ a: za, b: zb, el: ln, gate: gateFor(za, zb, new Set([kind]), `way way-${kind}`, kind) });
     else links.push({ a: za, b: zb, el: ln });
   };
   for (const [a, b, kind] of data.ships || []) addWay(a, b, kind);
@@ -708,6 +713,28 @@ async function main() {
     mapHot = z;
     updateLinks();
   }
+  // what a connection's line is: the two areas, how you cross, whose exit it is
+  const wayNote = new Map(); // "a-b" -> the entrance's own name ({ en, ja }), e.g. "Cavernous Maw (to Abyssea)"
+  for (const [a, b, , en, ja] of data.entrances || []) {
+    wayNote.set(`${a}-${b}`, { en, ja });
+    wayNote.set(`${b}-${a}`, { en, ja });
+  }
+  function gateTip({ a, b, kind, pair }) {
+    const note = wayNote.get(`${a.id}-${b.id}`)?.[L()];
+    const how = kind === "walk" ? tr("gateWalk")
+      : kind === "boat" || kind === "airship" ? tr("gateShip", { way: wayName(kind) })
+        : tr("gateWarp", { way: note || wayName(kind) });
+    const sel = state.selected != null ? byId.get(state.selected) : null;
+    const era = sel ? eraOf.get(sel.id) : null;
+    const own = sel && (a === sel || b === sel);
+    const eraZone = !own && era != null ? [a, b].find((z) => z.id === era) : null;
+    const role = own ? tr("gateOwn", { a: nameOf(sel) }) : eraZone ? tr("gateEra", { a: nameOf(eraZone), b: nameOf(sel) }) : "";
+    const ends = [pair.a, pair.b];
+    const place = pair.road ? tr("gateRoad") : ends.some((e) => !e.exact && !e.anchor && !e.landing) ? tr("gateApprox") : "";
+    return `<b>${esc(nameOf(a))} ⇄ ${esc(nameOf(b))}</b><span class="tip-sub">${esc(how)}</span>`
+      + `${role ? `<span class="tip-kind tip-role${own ? " own" : ""}">${esc(role)}</span>` : ""}`
+      + `${place ? `<span class="tip-kind">${esc(place)}</span>` : ""}`;
+  }
   const zoneOf = (target) => {
     const el = target?.closest?.("[data-id]");
     return el && mapEl.contains(el) ? byId.get(Number(el.dataset.id)) : null;
@@ -725,6 +752,15 @@ async function main() {
       const y = ev.clientY + 18 + r.height > window.innerHeight ? ev.clientY - r.height - 10 : ev.clientY + 18;
       tip.style.transform = `translate(${Math.min(window.innerWidth - r.width - 8, ev.clientX + 14)}px, ${y}px)`;
       if (mapHot) setMapHot(null);
+      return;
+    }
+    const gateEl = ev.target.closest?.(".gate-hit");
+    if (gateEl) {
+      tip.innerHTML = gateTip(gateInfo[Number(gateEl.dataset.gate)]);
+      tip.hidden = false;
+      const r = tip.getBoundingClientRect();
+      const y = ev.clientY + 18 + r.height > window.innerHeight ? ev.clientY - r.height - 10 : ev.clientY + 18;
+      tip.style.transform = `translate(${Math.min(window.innerWidth - r.width - 8, ev.clientX + 14)}px, ${y}px)`;
       return;
     }
     const regionEl = ev.target.closest?.(".lbl.region");
@@ -775,12 +811,18 @@ async function main() {
       flyToRegion(region);
       return;
     }
-    const z = zoneOf(ev.target);
+    // a click on a connection's line goes to the area under it (on open map it does nothing)
+    const onGate = !!ev.target.closest?.(".gate-hit");
+    const target = onGate
+      ? document.elementsFromPoint(ev.clientX, ev.clientY).find((el) => el.dataset?.id != null && mapEl.contains(el)) || null
+      : ev.target;
+    if (onGate && !target) return;
+    const z = zoneOf(target);
     if (state.picking) {
       if (z && state.selected != null) setRoute(state.selected, z.id);
       return;
     }
-    if (z && !ev.target.classList.contains("off")) select(z.id, { fly: false });
+    if (z && !target.classList.contains("off")) select(z.id, { fly: false });
     else if (!z) select(null);
   });
   function flyToRegion(region) {

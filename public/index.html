@@ -15,7 +15,7 @@
   <section id="panel" class="panel" aria-label="Map controls">
     <div class="brand">
       <h1 data-i18n="title">Vana'diel Atlas</h1>
-      <span class="ver" id="version">v1.10.3</span>
+      <span class="ver" id="version">v1.11.0</span>
       <button id="panelToggle" class="icon-btn" aria-expanded="true" aria-controls="panelBody" data-i18n-title="panel" title="Show or hide the controls">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
@@ -68,6 +68,19 @@
         <label class="check"><input type="checkbox" id="showOther" checked> <span data-i18n="other">Battlefields, instances, other</span></label>
         <label class="check"><input type="checkbox" id="showLinks" checked> <span data-i18n="links">Connections between areas</span></label>
         <label class="check sub-check"><input type="checkbox" id="showGates" checked> <span data-i18n="gates">Each zone line where it really is</span></label>
+        <details id="lineLegend" class="line-legend">
+          <summary data-i18n="lineLegend">What the lines mean</summary>
+          <ul>
+            <li><i class="ll ll-own"></i><span data-i18n="llOwn">An exit of the selected area</span></li>
+            <li><i class="ll ll-era"></i><span data-i18n="llEra">An exit of its other era (the past [S] area, or the present one)</span></li>
+            <li><i class="ll ll-other"></i><span data-i18n="llOther">Other areas' connections</span></li>
+            <li><i class="ll ll-walk"></i><span data-i18n="llWalk">Solid line: you walk across</span></li>
+            <li><i class="ll ll-warp"></i><span data-i18n="llWarp">Dashed: a warp (Cavernous Maw, portal...)</span></li>
+            <li><i class="ll ll-ship"></i><span data-i18n="llShip">Dashed blue: boat or airship</span></li>
+            <li><i class="ll ll-dot"></i><span data-i18n="llDot">Dot: where you leave the area (fainter: roughly placed)</span></li>
+          </ul>
+          <p class="ll-note" data-i18n="llHover">Point at a line to see where it leads.</p>
+        </details>
         <div class="names-row">
           <span data-i18n="names">Names on the map</span>
           <div id="namesMode" class="seg seg-sm" role="group" data-i18n-aria="names" aria-label="Names on the map">
