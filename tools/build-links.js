@@ -63,16 +63,62 @@ for (const p of pairRuns(runs)) {
   if (atB) addExit(p.b, [p.a, ...atB.map(round), p.kind]);
 }
 
-// Cavernous Maws (present <-> past) from scripts/globals/maws.lua: [xi.zone.X] = { ..., dest = { x, y, z, r, zone } }
+// Cavernous Maws. An area can hold several NPCs called Cavernous Maw (to the past, to Abyssea, others with no
+// destination here), so each is matched to its destination by where it stands:
+//   past     scripts/globals/maws.lua: [xi.zone.X] = { ..., dest = { x, y, z, r, zone } }; the two eras share
+//            coordinates, so the maw is the NPC nearest that spot
+//   Abyssea  scripts/globals/abyssea.lua: the entrance table gives the Abyssea area, the exit table where you come
+//            back out (beside the maw you went in by)
 const maws = [];
+const mawNpcs = (zone) => {
+  const f = join(zonesDir, dirOf[zone] || "", "npcs.yaml");
+  return existsSync(f) ? parseNpcsYaml(read(f)).filter((n) => /^Cavernous_Maw/.test(n.script) && n.at) : [];
+};
+const nearestNpc = (npcs, x, z, reach) => {
+  let best = null, bd = reach;
+  for (const n of npcs) {
+    const d = Math.hypot(n.at[0] - x, n.at[2] - z);
+    if (d < bd) {
+      bd = d;
+      best = n;
+    }
+  }
+  return best;
+};
+const takenMaw = new Set(); // "zone:script" already given a destination
+const num = String.raw`\s*(-?[\d.]+)\s*`;
 const mawFile = join(server, "scripts/globals/maws.lua");
 if (existsSync(mawFile)) {
-  for (const m of read(mawFile).matchAll(/\[xi\.zone\.([A-Z0-9_]+)\]\s*=\s*\{[^\n]*dest\s*=\s*\{[^}]*,\s*(\d+)\s*\}/g)) {
-    const a = ids[m[1].toLowerCase()], b = Number(m[2]);
+  const re = new RegExp(String.raw`\[xi\.zone\.([A-Z0-9_]+)\]\s*=\s*\{[^\n]*dest\s*=\s*\{${num},${num},${num},[^,}]*,\s*(\d+)\s*\}`, "g");
+  for (const m of read(mawFile).matchAll(re)) {
+    const a = ids[m[1].toLowerCase()], b = Number(m[5]);
     if (a == null || a === b) continue;
     if (!maws.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) maws.push([a, b, "maw", "Cavernous Maw", "過去への入口（Cavernous Maw）"]);
-    const npcs = existsSync(join(zonesDir, dirOf[a], "npcs.yaml")) ? parseNpcsYaml(read(join(zonesDir, dirOf[a], "npcs.yaml"))) : [];
-    for (const n of npcs.filter((x) => /^Cavernous_Maw/.test(x.script) && x.at)) addExit(a, [b, ...n.at.map(round), "maw"]);
+    const n = nearestNpc(mawNpcs(a), Number(m[2]), Number(m[4]), 80);
+    if (!n) continue;
+    takenMaw.add(`${a}:${n.script}`);
+    addExit(a, [b, ...n.at.map(round), "maw"]);
+  }
+}
+const abysseaFile = join(server, "scripts/globals/abyssea.lua");
+if (existsSync(abysseaFile)) {
+  const text = read(abysseaFile);
+  const zoneRef = String.raw`\s*xi\.zone\.([A-Z0-9_]+)\s*`;
+  const row = (key) => new RegExp(String.raw`\[xi\.zone\.([A-Z0-9_]+)\s*\]\s*=\s*\{\s*${key}[^\n]*dest\s*=\s*\{${num},${num},${num},[^,}]*,${zoneRef}\}`, "g");
+  const backAt = new Map(); // "abyssea:area" -> [x, z] where you come back out
+  for (const m of text.matchAll(row("exitCsid"))) backAt.set(`${ids[m[1].toLowerCase()]}:${ids[m[5].toLowerCase()]}`, [Number(m[2]), Number(m[4])]);
+  for (const m of text.matchAll(row("warpCsid"))) {
+    const a = ids[m[1].toLowerCase()], b = ids[m[5].toLowerCase()];
+    if (a == null || b == null) continue;
+    maws.push([a, b, "maw", "Cavernous Maw (to Abyssea)", "アビセアへの入口（Cavernous Maw）"]);
+    const free = mawNpcs(a).filter((n) => !takenMaw.has(`${a}:${n.script}`));
+    const back = backAt.get(`${b}:${a}`);
+    const n = back ? nearestNpc(free, back[0], back[1], 80) : free.length === 1 ? free[0] : null;
+    if (n) {
+      takenMaw.add(`${a}:${n.script}`);
+      addExit(a, [b, ...n.at.map(round), "maw"]);
+    }
+    for (const out of mawNpcs(b)) addExit(b, [a, ...out.at.map(round), "maw"]);
   }
 }
 // the hand-written entrances' NPCs (waypoints, vortices) as exits too
