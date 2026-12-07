@@ -183,12 +183,14 @@ def pages_of(names):
 
 def search(name):
     """(page title, (file, whose) or None) for a page whose title is the name written another way ("Lamie No.9")."""
-    r = api(action="query", list="search", srsearch=name, srnamespace="0", srlimit="3")
-    for hit in r.get("query", {}).get("search", []):
-        t = hit["title"]
-        if norm(t) == norm(name):
-            p = api(action="query", titles=t, prop="images", imlimit="max")["query"]["pages"][0]
-            return t, pick(name, p.get("images"))
+    # the whole name, then its longest word: the search does not find "NoMho Crimsonarmor" for "No'Mho Crimsonarmor"
+    for words in dict.fromkeys((name, max(re.findall(r"[A-Za-z]+", name), key=len, default=name))):
+        r = api(action="query", list="search", srsearch=words, srnamespace="0", srlimit="10")
+        for hit in r.get("query", {}).get("search", []):
+            t = hit["title"]
+            if norm(t) == norm(name):
+                p = api(action="query", titles=t, prop="images", imlimit="max")["query"]["pages"][0]
+                return t, pick(name, p.get("images"))
     return None
 
 
@@ -218,7 +220,9 @@ def main():
     for n in names:
         if n not in found or not found[n][1]:
             hit = search(n)
-            if hit and hit[1]:
+            # the page is kept even without a picture: its title gives the card's wiki link ("No'Mho Crimsonarmor"
+            # for the server's "NoMho Crimsonarmor")
+            if hit and (hit[1] or n not in found):
                 found[n] = hit
             time.sleep(args.wait)
     urls = thumbs({got[0] for _, got in found.values() if got})
@@ -238,7 +242,7 @@ def main():
                 if im.width > WIDTH:
                     im = im.resize((WIDTH, round(im.height * WIDTH / im.width)), Image.LANCZOS)
                 im.save(out, "WEBP", quality=86, method=6)
-            index[n] = [name, n, "own", "cut" if Image.open(out).mode == "RGBA" else "box", "given"]
+            index[n] = [name, found.get(n, (n,))[0], "own", "cut" if Image.open(out).mode == "RGBA" else "box", "given"]
             continue
         page, got = found.get(n, (None, None))
         if not got or got[0] not in urls:
@@ -260,7 +264,9 @@ def main():
             im.save(out, "WEBP", quality=82, method=6)
         cut = Image.open(out).mode == "RGBA"
         index[n] = [name, page, whose, "cut" if cut else "box"]
-    (GAME / "pics.json").write_text(json.dumps({"src": "BG Wiki", "url": WIKI, "nm": index}, ensure_ascii=False,
+    # {name: BG Wiki page} where the page is not called what the server calls the NM, picture or not
+    pages = {n: found[n][0] for n in names if n in found and found[n][0] != n}
+    (GAME / "pics.json").write_text(json.dumps({"src": "BG Wiki", "url": WIKI, "nm": index, "pages": pages}, ensure_ascii=False,
                                                separators=(",", ":")), encoding="utf-8")
     used = {v[0] for v in index.values()}
     for old in (GAME / "pics").glob("*.webp"):

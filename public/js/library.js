@@ -335,7 +335,7 @@ export function setupMonsters(ctx) {
     }).join("");
     const lines = (list) => list.map((l) => `<span>${esc(l)}</span>`).join("");
     const page = ctx.pics?.nm?.[p.name];
-    const links = studyLinks(p.name, page?.[2] === "own" ? page[1] : null)
+    const links = studyLinks(p.name, ctx.pics?.pages?.[p.name] || (page?.[2] === "own" ? page[1] : null))
       .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.site)}<span aria-hidden="true"> ↗</span></a>`).join("");
     return `<header class="nm-head">
         ${pic ? `<img class="nm-pic${pic.cut ? " pic-cut" : ""}" src="${pic.src}" alt="">` : `<span class="nm-pic nm-pic-none kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`}

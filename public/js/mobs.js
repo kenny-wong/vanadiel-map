@@ -359,11 +359,15 @@ export function strongestByGroup(places, groupOf = (p) => p.zone) {
 export const itemWords = (key) => String(key || "").replace(/_/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Of|The|And)\b/g, (w) => w.toLowerCase());
 
 // Where to read more about a monster: [{ site, url }] (BG Wiki, FFXIclopedia), by its name.
+// page: the NM's BG Wiki page title when it is not the server's name (pics.json "pages"). A page that is the same name
+// written another way ("No'Mho Crimsonarmor" for "NoMho Crimsonarmor") is used on FFXIclopedia too.
 export function studyLinks(name, page) {
   const slug = (s) => encodeURIComponent(String(s).trim().replace(/ /g, "_")).replace(/%27/g, "'");
+  const bare = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const other = page && bare(page) === bare(name) ? page : name;
   return [
     { site: "BG Wiki", url: `https://www.bg-wiki.com/ffxi/${slug(page || name)}` },
-    { site: "FFXIclopedia", url: `https://ffxiclopedia.fandom.com/wiki/${slug(name)}` },
+    { site: "FFXIclopedia", url: `https://ffxiclopedia.fandom.com/wiki/${slug(other)}` },
   ];
 }
 

@@ -212,6 +212,11 @@ test("links to read more about a monster are built from its name", async () => {
   assert.equal(links[0].url, "https://www.bg-wiki.com/ffxi/Jailer_of_Love");
   assert.equal(studyLinks("Lamie No.9 <x>")[1].url, "https://ffxiclopedia.fandom.com/wiki/Lamie_No.9_%3Cx%3E");
   assert.equal(studyLinks("King Arthro", "King_Arthro")[0].url, "https://www.bg-wiki.com/ffxi/King_Arthro");
+  // the server drops the apostrophe; the wiki's page title puts it back on both sites
+  const nomho = studyLinks("NoMho Crimsonarmor", "No'Mho Crimsonarmor");
+  assert.equal(nomho[0].url, "https://www.bg-wiki.com/ffxi/No'Mho_Crimsonarmor");
+  assert.equal(nomho[1].url, "https://ffxiclopedia.fandom.com/wiki/No'Mho_Crimsonarmor");
+  assert.equal(studyLinks("Simurgh", "Simurgh (NM)")[1].url, "https://ffxiclopedia.fandom.com/wiki/Simurgh");
 });
 
 test("a ring of cards turns away from a card fixed on the map beside it", async () => {
