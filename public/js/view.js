@@ -28,6 +28,13 @@ export function zoomAt(v, k, px, py) {
   return { s, x: px - (px - v.x) * (s / v.s), y: py - (py - v.y) * (s / v.s) };
 }
 
+// zoomAt, but the scale stops at its limits first, so the point under the cursor stays put there too
+// (clamping the scale afterwards would leave the offset of the unclamped zoom: the map jumped at max zoom).
+export function zoomWithin(v, k, px, py, world, screen) {
+  const s = Math.min(MAX_SCALE, Math.max(minScale(world, screen), v.s * k));
+  return zoomAt(v, s / v.s, px, py);
+}
+
 export function screenToWorld(v, px, py) {
   return { x: (px - v.x) / v.s, y: (py - v.y) / v.s };
 }

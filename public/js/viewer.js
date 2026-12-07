@@ -1,5 +1,5 @@
 // A pan-and-zoom viewer for the tiled map, with an SVG layer and a marker layer in map coordinates.
-import { clampView, fitView, levelFor, visibleTiles, zoomAt, centreOn, screenToWorld, zoomBand } from "./view.js";
+import { clampView, fitView, levelFor, visibleTiles, zoomWithin, centreOn, screenToWorld, zoomBand } from "./view.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const BACKDROP_LEVEL = 2;
@@ -136,7 +136,7 @@ export class MapViewer {
   }
 
   zoomBy(k, px = this.screen.w / 2, py = this.screen.h / 2, animate = true) {
-    const target = zoomAt(this.view, k, px, py);
+    const target = zoomWithin(this.view, k, px, py, this.world, this.screen);
     if (animate) this.flyTo(target, 250);
     else this.setView(target);
   }
@@ -189,7 +189,7 @@ export class MapViewer {
         const [a0, b0] = [...this.pointers.values()];
         const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y), d1 = Math.hypot(a.x - b.x, a.y - b.y);
         const m0 = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 }, m1 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        let v = zoomAt(this.view, d0 > 0 ? d1 / d0 : 1, m0.x, m0.y);
+        let v = zoomWithin(this.view, d0 > 0 ? d1 / d0 : 1, m0.x, m0.y, this.world, this.screen);
         v = { ...v, x: v.x + m1.x - m0.x, y: v.y + m1.y - m0.y };
         this.moved += 10;
         this.setView(v);

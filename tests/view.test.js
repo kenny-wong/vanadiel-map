@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_SCALE, centreOn, clampView, fitView, formatHash, levelFor, parseHash, screenToWorld,
-  visibleTiles, viewForBox, worldToScreen, zoomAt,
+  visibleTiles, viewForBox, worldToScreen, zoomAt, zoomWithin,
 } from "../public/js/view.js";
 
 const world = { w: 14400, h: 6000 };
@@ -14,6 +14,21 @@ test("fitView shows the whole world, centred", () => {
   assert.equal(v.s, 0.1);
   assert.equal(v.x, 0);
   assert.equal(v.y, (900 - 600) / 2);
+});
+
+test("zooming past the limits leaves the map where it is", () => {
+  const world = { w: 14400, h: 6000 }, screen = { w: 1000, h: 600 };
+  const v = { x: -20000, y: -9000, s: MAX_SCALE };
+  for (const k of [1.5, 10]) {
+    const out = clampView(zoomWithin(v, k, 700, 200, world, screen), world, screen);
+    assert.deepEqual(out, v);
+  }
+  // part-way to the limit: stops at it, cursor point still fixed
+  const w = { x: -15000, y: -6000, s: MAX_SCALE * 0.8 };
+  const z = zoomWithin(w, 2, 300, 400, world, screen);
+  assert.equal(z.s, MAX_SCALE);
+  const a = screenToWorld(w, 300, 400), b = screenToWorld(z, 300, 400);
+  assert.ok(Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6);
 });
 
 test("zoomAt keeps the point under the cursor still", () => {
