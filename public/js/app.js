@@ -1261,7 +1261,7 @@ async function main() {
     const d = infoCard?.data;
     if (!p || !d || infoCard.z.id == null) return;
     let pk, i, at;
-    if (p.kind === "hnm" || p.kind === "pop" || p.kind === "void") {
+    if (p.kind === "hnm" || p.kind === "pop" || p.kind === "aby" || p.kind === "void") {
       pk = "nm";
       i = d.nm.findIndex((n) => n.n === p.name);
       at = d.nm[i]?.at?.[0];

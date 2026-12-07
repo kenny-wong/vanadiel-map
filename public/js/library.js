@@ -1,7 +1,7 @@
 // The monster library, the hunting suggestions and the key places on the world map (HNMs, teleports).
 // The words and sums are in mobs.js (DOM-free, tested); this wires them to the page. app.js passes what it shares.
 import {
-  ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, conOf, detectsOf, ecoName, expandMobs, huntBand,
+  BIG_KINDS, ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, conOf, detectsOf, ecoName, expandMobs, huntBand,
   fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeExp, placeOnShape, rankHunting, ringOffsets, ringRadius,
   itemWords, ringTurn, strongestByGroup, studyLinks, turned, VOID_MAP_TIER, voidLadder, voidSource,
 } from "./mobs.js";
@@ -41,8 +41,12 @@ export function setupMonsters(ctx) {
 
   // ---- settings: key places switched on, hunting level ----
   const saved = ctx.saved || {};
-  state.kp = { hnm: true, pop: false, void: false, home: false, guide: false, crag: true, maw: false, waypoint: false };
-  if (saved.kp && typeof saved.kp === "object") for (const k of KEY_KINDS) if (typeof saved.kp[k] === "boolean") state.kp[k] = saved.kp[k];
+  state.kp = { hnm: true, pop: true, aby: false, void: false, home: false, guide: false, crag: true, maw: false, waypoint: false };
+  if (saved.kp && typeof saved.kp === "object") {
+    for (const k of KEY_KINDS) if (typeof saved.kp[k] === "boolean") state.kp[k] = saved.kp[k];
+    // (before 1.19.0 the Abyssea NMs went with the pop NMs' switch: they stay as they were)
+    if (typeof saved.kp.aby !== "boolean" && typeof saved.kp.pop === "boolean") state.kp.aby = saved.kp.pop;
+  }
   state.hunt = { lo: 10, hi: 15, mode: "solo" };
   if (saved.hunt && typeof saved.hunt === "object") {
     const lv = (v, d) => (Number.isFinite(Number(v)) ? Math.max(1, Math.min(99, Math.round(Number(v)))) : d);
@@ -60,7 +64,7 @@ export function setupMonsters(ctx) {
 
   // ======== key places on the world map ========
   // (the Voidwalker NMs: the map shows each area's boss, its card the whole ladder of the area)
-  const allPlaces = keyPlaces(raw).filter((p) => byId.has(p.zone));
+  const allPlaces = keyPlaces(raw, (id) => byId.get(id)?.region === "Abyssea").filter((p) => byId.has(p.zone));
   const places = allPlaces.filter((p) => p.kind !== "void" || p.tier === VOID_MAP_TIER);
   const keysByZone = new Map();
   for (const p of places) (keysByZone.get(p.zone) || keysByZone.set(p.zone, []).get(p.zone)).push(p);
@@ -78,7 +82,7 @@ export function setupMonsters(ctx) {
     if (!p.at && z.at) ringN.set(p.zone, (ringN.get(p.zone) || 0) + 1);
   }
   // the big NMs are picture cards with their name: a ring that holds one is wider
-  const isBig = (p) => p.kind === "hnm" || p.kind === "pop" || p.kind === "void";
+  const isBig = (p) => BIG_KINDS.has(p.kind);
   const kindKey = (p) => (p.lesser ? "k_lesser" : `k_${p.kind}`);
   const ringBig = new Set(places.filter((p) => !p.at && isBig(p)).map((p) => p.zone));
   const ringI = new Map();
@@ -165,10 +169,15 @@ export function setupMonsters(ctx) {
     const f = ctx.pics?.nm?.[name];
     return f ? { src: `game/pics/${encodeURIComponent(f[0])}`, cut: f[3] === "cut" } : null;
   };
+  // [site, url] a picture came from: BG Wiki, or another wiki named in pics.json "srcs" (FFXIclopedia: "ffx")
+  const picSource = (name) => {
+    const other = ctx.pics?.srcs?.[ctx.pics?.nm?.[name]?.[4]];
+    return other || [ctx.pics?.src || "BG Wiki", ctx.pics?.url];
+  };
   api.picHtml = (name) => {
     const pic = picOf(name);
     // (a picture given by hand carries no wiki credit)
-    const credit = ctx.pics?.nm?.[name]?.[4] === "given" ? "" : `<span class="tip-src">${esc(tr("picFrom", { src: ctx.pics.src || "BG Wiki" }))}</span>`;
+    const credit = ctx.pics?.nm?.[name]?.[4] === "given" ? "" : `<span class="tip-src">${esc(tr("picFrom", { src: picSource(name)[0] }))}</span>`;
     return pic ? `<img class="tip-pic${pic.cut ? " pic-cut" : ""}" src="${pic.src}" alt="" loading="lazy">${credit}` : "";
   };
   const kpEls = [];
@@ -211,7 +220,7 @@ export function setupMonsters(ctx) {
   const kindCount = Object.fromEntries(KEY_KINDS.map((k) => [k, places.filter((p) => p.kind === k).length]));
   function renderKeySwitches() {
     $("keyKinds").innerHTML = KEY_KINDS.filter((k) => kindCount[k]).map((k) => {
-      const ico = k === "hnm" ? "f-wyrm" : k === "pop" ? "k-nm" : `k-${k}`; // (void: k-void, an abyssite)
+      const ico = k === "hnm" ? "f-wyrm" : k === "pop" || k === "aby" ? "k-nm" : `k-${k}`; // (void: k-void, an abyssite)
       return `<button type="button" class="kp-f kp-f-${k}" data-kpk="${k}" aria-pressed="${state.kp[k]}"><span class="kp-sw">${icon(ico, "kp-ico")}</span><span class="kp-f-nm">${esc(tr(`kp_${k}`))}</span><span class="count">${kindCount[k]}</span></button>`;
     }).join("");
   }
@@ -248,6 +257,8 @@ export function setupMonsters(ctx) {
     avoidRings();
     const cards = kpEls.filter(({ p, el }) => isBig(p) && !el.classList.contains("off"));
     for (const { el } of cards) el.classList.remove("no-name");
+    // zoomed in, every card keeps its name; farther out the names give way (and on the far band none show)
+    if (mapEl.dataset.zoom === "near") return;
     const items = [];
     cards.forEach(({ p, el }, i) => {
       const r = el.getBoundingClientRect();
@@ -704,8 +715,11 @@ export function setupMonsters(ctx) {
   const picCredit = () => {
     const el = $("picCredit");
     if (!el || !ctx.pics?.nm) return;
-    const url = /^https:\/\//.test(ctx.pics.url || "") ? ctx.pics.url : "https://www.bg-wiki.com/";
-    el.innerHTML = esc(tr("picCredit")).replace("{src}", `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(ctx.pics.src || "BG Wiki")}</a>`);
+    // every site a picture on the map came from, BG Wiki first
+    const used = new Set(Object.values(ctx.pics.nm).map((r) => r[4]));
+    const sites = [[ctx.pics.src || "BG Wiki", ctx.pics.url], ...Object.entries(ctx.pics.srcs || {}).filter(([k]) => used.has(k)).map(([, v]) => v)];
+    const link = ([site, url]) => `<a href="${esc(/^https:\/\//.test(url || "") ? url : "https://www.bg-wiki.com/")}" target="_blank" rel="noopener">${esc(site)}</a>`;
+    el.innerHTML = esc(tr("picCredit")).replace("{src}", sites.map(link).join(", "));
     el.hidden = false;
   };
   api.applyLanguage = () => {

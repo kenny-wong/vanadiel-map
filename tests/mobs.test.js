@@ -288,3 +288,17 @@ test("an NM counts under its own expansion (the World monitor's rule), so Origin
   assert.equal(strongestByGroup(shown(new Set(["original"]))).get(190).name, "Ancient Ghost");
   assert.equal(strongestByGroup(shown(new Set(["original", "cop"]))).get(190).name, "Vrtra");
 });
+
+test("the pop NMs of the Abyssea areas are their own kind, drawn as cards and starred like the others", async () => {
+  const { keyPlaces, strongestByGroup, BIG_KINDS, KEY_KINDS } = await import("../public/js/mobs.js");
+  const keys = [
+    ["pop", 215, "x", "Chloris", 0, 0, "", [85, 85], 30000, null],
+    ["pop", 215, "x", "Glavoid", 0, 0, "", [85, 85], 40000, null],
+    ["pop", 68, "dvergr", "Pandemonium Warden", 206, -140, "M-9", [86, 88], 147000, null],
+  ];
+  const places = keyPlaces({ keys }, (zone) => zone === 215);
+  assert.deepEqual(places.map((p) => p.kind), ["aby", "aby", "pop"]);
+  assert.equal(keyPlaces({ keys })[0].kind, "pop"); // without the test, as before
+  assert.ok(KEY_KINDS.includes("aby") && BIG_KINDS.has("aby") && !BIG_KINDS.has("home"));
+  assert.equal(strongestByGroup(places).get(215).name, "Glavoid");
+});

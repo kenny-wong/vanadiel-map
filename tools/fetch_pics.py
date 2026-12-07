@@ -21,7 +21,10 @@ kept (delete public/game/pics/ to fetch them all again).
 import argparse
 import io
 import json
+import os
 import re
+import shutil
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -31,11 +34,16 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 
+from cutout import grab_cut, have_model, lift_dark, model_cut
+
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "public" / "game"
 RAW = ROOT / ".cache" / "pics-raw"   # the pictures as fetched, so they can be cut again without asking twice
 OWN = ROOT / "source" / "nm-pics"     # pictures given by hand (<NM name>.png): used before the wiki's
 API = "https://www.bg-wiki.com/api.php"
+FFX_API = "https://ffxiclopedia.fandom.com/api.php"
+FFX_WIKI = "https://ffxiclopedia.fandom.com/wiki/"
+CUTS = Path(__file__).resolve().parent / "pic-cuts.json"   # hints for cutting screenshots (tools/cutout.py)
 WIKI = "https://www.bg-wiki.com/ffxi/"
 AGENT = "VanadielAtlas/1.8 (unofficial fan map; one-off picture fetch)"
 WIDTH = 200
@@ -125,7 +133,16 @@ def own_pictures():
     return out
 
 
+CURL = next((str(c) for c in (Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/mingw64/bin/curl.exe",)
+             if c.exists()), shutil.which("curl") or "curl")
+
+
 def get(url, tries=3):
+    # (Fandom's picture server turns Python's own HTTPS client and Windows' curl away with a 403 but serves the curl
+    # that comes with Git, same user agent)
+    if "wikia.nocookie.net" in url:
+        return subprocess.run([CURL, "-sfL", "--retry", str(tries), "-A", AGENT, url], capture_output=True,
+                              check=True, timeout=60).stdout
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": AGENT})
@@ -137,9 +154,9 @@ def get(url, tries=3):
             time.sleep(2 + 3 * i)
 
 
-def api(**params):
+def api(base=API, **params):
     params = {**params, "format": "json", "formatversion": "2"}
-    return json.loads(get(API + "?" + urllib.parse.urlencode(params)))
+    return json.loads(get(base + "?" + urllib.parse.urlencode(params)))
 
 
 def norm(s):
@@ -194,12 +211,84 @@ def search(name):
     return None
 
 
-def thumbs(files):
+# ---- FFXIclopedia: the NM's own screenshot when BG Wiki has none ----
+# (pictures of a whole area's NMs, maps and the like are never the NM)
+FFX_SKIP = re.compile(r"(nms?\b|-nm|_nm|map|weakness|keyitem|\.gif$|\.svg$|logo|icon|banner|spoiler)", re.I)
+
+
+def ffx_pick(name, page, info):
+    """The FFXIclopedia page's picture of the NM: one named after it, else the page's main picture; None."""
+    titles = [i["title"] for i in info.get("images") or []]
+    wants = {norm(name), norm(page)}
+    is_pic = lambda f: re.search(r"\.(jpe?g|png|webp)$", f, re.I)   # (a page may hold videos: "File:FFXI NM Saga 069")
+    for f in titles:
+        stem = f.split(":", 1)[1].rsplit(".", 1)[0]
+        if is_pic(f) and not FFX_SKIP.search(stem) and not SKIP.search(f) and any(w and w in norm(stem) for w in wants):
+            return f
+    main = info.get("pageimage")
+    if main and is_pic(main) and not FFX_SKIP.search(main) and not SKIP.search("File:" + main):
+        return "File:" + main.replace("_", " ")
+    return None
+
+
+def ffx_pages(names, titles):
+    """{name: (page title, file or None)} for the names with an FFXIclopedia page. titles: {name: the title to ask
+    for} (BG Wiki's page title when it is the name written another way)."""
+    out = {}
+    names = list(names)
+    for i in range(0, len(names), 50):
+        part = names[i:i + 50]
+        asks = {titles.get(n, n): n for n in part}
+        r = api(FFX_API, action="query", titles="|".join(asks), prop="pageimages|images", piprop="name",
+                imlimit="max", redirects="1")
+        q = r.get("query", {})
+        back = {x["to"]: x["from"] for x in q.get("normalized", [])}
+        redir = {x["to"]: back.get(x["from"], x["from"]) for x in q.get("redirects", [])}
+        for p in q.get("pages", []):
+            if p.get("missing"):
+                continue
+            t = p["title"]
+            n = asks.get(redir.get(t, back.get(t, t)))
+            if n:
+                out[n] = (t, ffx_pick(n, t, p))
+    return out
+
+
+def ffx_search(name, wait):
+    """(page title, file or None) for an FFXIclopedia page whose title is the name written another way."""
+    for words in dict.fromkeys((name, max(re.findall(r"[A-Za-z]+", name), key=len, default=name))):
+        r = api(FFX_API, action="query", list="search", srsearch=words, srnamespace="0", srlimit="10")
+        time.sleep(wait)
+        for hit in r.get("query", {}).get("search", []):
+            t = hit["title"]
+            if norm(t) == norm(name):
+                p = api(FFX_API, action="query", titles=t, prop="pageimages|images", piprop="name",
+                        imlimit="max")["query"]["pages"][0]
+                return t, ffx_pick(name, t, p)
+    return None
+
+
+def file_search(base, name, wait):
+    """A picture on a wiki named after the NM though its page doesn't show it ("Lumber Jack - Batallia Downs.jpg"):
+    the first file whose name starts with the NM's; None."""
+    r = api(base, action="query", list="search", srsearch=name, srnamespace="6", srlimit="10")
+    time.sleep(wait)
+    for hit in r.get("query", {}).get("search", []):
+        f = hit["title"]
+        stem = f.split(":", 1)[1].rsplit(".", 1)[0]
+        if norm(stem).startswith(norm(name)) and not SKIP.search(f) and not FFX_SKIP.search(stem) and \
+                re.search(r"\.(jpe?g|png|webp)$", f, re.I):
+            return f
+    return None
+
+
+def thumbs(files, base=API, width=WIDTH):
     """{file: url of a WIDTH px wide copy}"""
     out = {}
     files = list(files)
     for i in range(0, len(files), 50):
-        r = api(action="query", titles="|".join(files[i:i + 50]), prop="imageinfo", iiprop="url", iiurlwidth=str(WIDTH))
+        r = api(base, action="query", titles="|".join(files[i:i + 50]), prop="imageinfo", iiprop="url",
+                iiurlwidth=str(width))
         for p in r.get("query", {}).get("pages", []):
             info = (p.get("imageinfo") or [{}])[0]
             url = info.get("thumburl") or info.get("url")
@@ -211,8 +300,11 @@ def thumbs(files):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--wait", type=float, default=0.6, help="seconds between picture downloads")
+    ap.add_argument("--out", type=Path, default=GAME, help="folder for pics/ and pics.json (default public/game; "
+                    "another one to look the pictures over before they go on the site)")
     args = ap.parse_args()
     mobs = json.loads((GAME / "mobs.json").read_text(encoding="utf-8"))
+    out_dir = args.out
     names = sorted({k[3] for k in mobs.get("keys", []) if k[0] in ("hnm", "pop", "void")})
     print(f"{len(names)} big NMs")
 
@@ -226,54 +318,130 @@ def main():
                 found[n] = hit
             time.sleep(args.wait)
     urls = thumbs({got[0] for _, got in found.values() if got})
-
-    (GAME / "pics").mkdir(parents=True, exist_ok=True)
-    index = {}
-    missing = []
+    hints = json.loads(CUTS.read_text(encoding="utf-8")) if CUTS.exists() else {}
+    hints = {k: v for k, v in hints.items() if not k.startswith("_")}
     given = own_pictures()
+
+    # FFXIclopedia, for the NMs without a picture of their own on BG Wiki (or given by hand)
+    has_own = lambda n: norm(n) in given or (found.get(n) and found[n][1] and found[n][1][1] == "own")
+    want = [n for n in names if not has_own(n) and not hints.get(n, {}).get("family")]
+    titles = {n: found[n][0] for n in want if n in found and norm(found[n][0]) == norm(n)}
+    ffx = ffx_pages(want, titles)
+    for n in want:
+        if n not in ffx or not ffx[n][1]:
+            hit = ffx_search(n, args.wait)
+            if hit and (hit[1] or n not in ffx):
+                ffx[n] = hit
+    for n, h in hints.items():
+        if h.get("file") and n in ffx:
+            ffx[n] = (ffx[n][0], h["file"])
+    # last, a file on either wiki named after the NM that its page doesn't show
+    for n in want:
+        if not (ffx.get(n) or (None, None))[1]:
+            for base in (API, FFX_API):
+                f = file_search(base, n, args.wait)
+                if f:
+                    ffx[n] = ((ffx.get(n) or (n, None))[0], f, base)
+                    break
+    ffx_urls = thumbs({v[1] for v in ffx.values() if v[1] and len(v) == 2}, FFX_API, 640)
+    ffx_urls.update(thumbs({v[1] for v in ffx.values() if v[1] and len(v) == 3 and v[2] == API}, API, 640))
+    ffx_urls.update(thumbs({v[1] for v in ffx.values() if v[1] and len(v) == 3 and v[2] == FFX_API}, FFX_API, 640))
+
+    (out_dir / "pics").mkdir(parents=True, exist_ok=True)
+    newest_rule = max((Path(__file__).parent / "cutout.py").stat().st_mtime,
+                      CUTS.stat().st_mtime if CUTS.exists() else 0)
+
+    def fetch_raw(url, raw):
+        if not raw.exists() or Image.open(raw).mode != "RGBA":
+            RAW.mkdir(parents=True, exist_ok=True)
+            Image.open(io.BytesIO(get(url))).convert("RGBA").save(raw)
+            time.sleep(args.wait)
+
+    def make(n, src, out, quality=82, frame=False):
+        mask = src.with_suffix(".mask.png") if src.parent == RAW else None
+        """Cut the picture at src into out (200 px wide WebP): its own transparency or a plain backdrop, else a
+        GrabCut of the screenshot; "cut", "grab" or "box"."""
+        if out.exists() and out.stat().st_mtime >= max(src.stat().st_mtime, newest_rule):
+            return "cut" if Image.open(out).mode == "RGBA" else "box"
+        im = Image.open(src).convert("RGBA")
+        if frame:
+            im = trim_frame(im)
+        hint = hints.get(n, {})
+        how = "box"
+        if not hint.get("box"):
+            pic, cut = cut_out(im)
+            if cut:
+                im, how = pic, "cut"
+            else:
+                pic, _ = model_cut(im, hint, mask) if use_model else grab_cut(im, hint)
+                if pic is not None:
+                    im, how = pic, "model" if use_model else "grab"
+        if how == "box":
+            im = im.convert("RGB")
+        elif how in ("model", "grab"):
+            im = lift_dark(im)
+        if im.width > WIDTH:
+            im = im.resize((WIDTH, round(im.height * WIDTH / im.width)), Image.LANCZOS)
+        im.save(out, "WEBP", quality=quality, method=6)
+        return how
+
+    use_model = have_model()
+    print("cutting screenshots with", "the rembg model" if use_model else "GrabCut (pip install rembg[cpu] for better)")
+    slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+    index, missing, cuts = {}, [], {}
     for n in names:
+        page, got = found.get(n, (None, None))
         mine = given.get(norm(n))
         if mine:
-            # a picture given by hand: cut out of its backdrop like the wiki's, marked "given" (no wiki credit)
-            name = "own-" + re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") + ".webp"
-            out = GAME / "pics" / name
-            if not out.exists() or out.stat().st_mtime < mine.stat().st_mtime:
-                im, _ = cut_out(trim_frame(Image.open(mine).convert("RGBA")))
-                if im.width > WIDTH:
-                    im = im.resize((WIDTH, round(im.height * WIDTH / im.width)), Image.LANCZOS)
-                im.save(out, "WEBP", quality=86, method=6)
-            index[n] = [name, found.get(n, (n,))[0], "own", "cut" if Image.open(out).mode == "RGBA" else "box", "given"]
+            # a picture given by hand: cut out like the wiki's, marked "given" (no wiki credit)
+            name = f"own-{slug(n)}.webp"
+            cuts[n] = make(n, mine, out_dir / "pics" / name, 86, frame=True)
+            index[n] = [name, page or n, "own", "box" if cuts[n] == "box" else "cut", "given"]
             continue
-        page, got = found.get(n, (None, None))
+        if got and got[1] == "own" and got[0] in urls:
+            f = got[0]
+            name = slug(f.split(":", 1)[1].rsplit(".", 1)[0]) + ".webp"
+            raw = RAW / name.replace(".webp", ".png")
+            fetch_raw(urls[f], raw)
+            cuts[n] = make(n, raw, out_dir / "pics" / name)
+            index[n] = [name, page, "own", "box" if cuts[n] == "box" else "cut"]
+            continue
+        fp, ff, *base = ffx.get(n, (None, None))
+        if ff and ff in ffx_urls:
+            name = "ffx-" + slug(ff.split(":", 1)[1].rsplit(".", 1)[0]) + ".webp"
+            raw = RAW / name.replace(".webp", ".png")
+            fetch_raw(ffx_urls[ff], raw)
+            how = make(n, raw, out_dir / "pics" / name)
+            # a screenshot no cut suits: the family's clean picture rather than a framed scene, when there is one
+            if how != "box" or not got:
+                cuts[n] = how
+                index[n] = [name, page or fp, "own", "box" if how == "box" else "cut"] + ([] if base == [API] else ["ffx"])
+                continue
         if not got or got[0] not in urls:
             missing.append(n)
             continue
         f, whose = got
-        name = re.sub(r"[^a-z0-9]+", "-", f.split(":", 1)[1].rsplit(".", 1)[0].lower()).strip("-") + ".webp"
-        out = GAME / "pics" / name
+        name = slug(f.split(":", 1)[1].rsplit(".", 1)[0]) + ".webp"
         raw = RAW / name.replace(".webp", ".png")
         # (raw pictures saved before 1.12.1 lost their transparency: those are fetched again)
-        if not raw.exists() or Image.open(raw).mode != "RGBA":
-            RAW.mkdir(parents=True, exist_ok=True)
-            Image.open(io.BytesIO(get(urls[f]))).convert("RGBA").save(raw)
-            time.sleep(args.wait)
-        if not out.exists() or out.stat().st_mtime < raw.stat().st_mtime:
-            im, _ = cut_out(Image.open(raw))
-            if im.width > WIDTH:
-                im = im.resize((WIDTH, round(im.height * WIDTH / im.width)), Image.LANCZOS)
-            im.save(out, "WEBP", quality=82, method=6)
-        cut = Image.open(out).mode == "RGBA"
-        index[n] = [name, page, whose, "cut" if cut else "box"]
+        fetch_raw(urls[f], raw)
+        cuts[n] = make(n, raw, out_dir / "pics" / name)
+        index[n] = [name, page, whose, "box" if cuts[n] == "box" else "cut"]
     # {name: BG Wiki page} where the page is not called what the server calls the NM, picture or not
     pages = {n: found[n][0] for n in names if n in found and found[n][0] != n}
-    (GAME / "pics.json").write_text(json.dumps({"src": "BG Wiki", "url": WIKI, "nm": index, "pages": pages}, ensure_ascii=False,
+    (out_dir / "pics.json").write_text(json.dumps({"src": "BG Wiki", "url": WIKI, "nm": index, "pages": pages,
+                                                "srcs": {"ffx": ["FFXIclopedia", FFX_WIKI]}}, ensure_ascii=False,
                                                separators=(",", ":")), encoding="utf-8")
     used = {v[0] for v in index.values()}
-    for old in (GAME / "pics").glob("*.webp"):
+    for old in (out_dir / "pics").glob("*.webp"):
         if old.name not in used:
             old.unlink()
+    # for the review: which NMs have no picture of their own, and how each was cut
+    (ROOT / ".cache" / "pics-report.json").write_text(json.dumps({
+        "family": sorted(n for n, v in index.items() if v[2] != "own"), "none": missing,
+        "cuts": cuts, "ffx": {n: list(v) for n, v in ffx.items()}}, ensure_ascii=False, indent=1), encoding="utf-8")
     own = sum(1 for v in index.values() if v[2] == "own")
-    size = sum(p.stat().st_size for p in (GAME / "pics").glob("*.webp"))
+    size = sum(p.stat().st_size for p in (out_dir / "pics").glob("*.webp"))
     print(f"{len(index)} with a picture ({own} their own, {len(index) - own} their family's; "
           f"{len({v[0] for v in index.values()})} files, {size / 1e3:.0f} KB); none for {len(missing)}: {', '.join(missing)}")
 

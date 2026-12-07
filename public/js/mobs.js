@@ -47,7 +47,10 @@ export function iconOf(family, eco) {
 }
 
 // Key places on the world map (the layers that switch them on and off), in the order the switches list them.
-export const KEY_KINDS = ["hnm", "pop", "void", "home", "guide", "crag", "maw", "waypoint"];
+// ("aby": the pop NMs of the Abyssea areas, with their own switch)
+export const KEY_KINDS = ["hnm", "pop", "aby", "void", "home", "guide", "crag", "maw", "waypoint"];
+// the kinds drawn as picture cards with a name
+export const BIG_KINDS = new Set(["hnm", "pop", "aby", "void"]);
 
 // game/mobs.json -> rows with their area and family: [{ zone, i, name, lo, hi, sp, fam, eco, flags, n, respawn }].
 export function expandMobs(raw) {
@@ -337,7 +340,7 @@ export const STRONGER_KINGS = new Set(["Nidhogg", "King Behemoth", "Aspidochelon
 export function strongestByGroup(places, groupOf = (p) => p.zone) {
   const groups = new Map();
   for (const p of places) {
-    if ((p.kind !== "hnm" && p.kind !== "pop") || p.lesser) continue; // a lesser NM never takes the star
+    if ((p.kind !== "hnm" && p.kind !== "pop" && p.kind !== "aby") || p.lesser) continue; // a lesser NM never takes the star
     const key = groupOf(p);
     (groups.get(key) || groups.set(key, []).get(key)).push(p);
   }
@@ -372,11 +375,11 @@ export function studyLinks(name, page) {
 }
 
 // game/mobs.json keys -> [{ kind, zone, name, x, z, grid, sp?, lv?, hp?, window?, lesser? }] (lesser: a long-window NM
-// that is not a big one; it gets a smaller mark).
-export function keyPlaces(raw) {
+// that is not a big one; it gets a smaller mark). isAbyssea(zone): a pop NM there is kind "aby" (its own switch).
+export function keyPlaces(raw, isAbyssea = () => false) {
   return (raw?.keys || []).map((k) => (k[0] === "tp"
     ? { kind: k[2], zone: k[1], name: k[3], x: k[4], z: k[5], grid: k[6] || "" }
-    : { kind: k[0], zone: k[1], sp: k[2], name: k[3], x: k[4], z: k[5], grid: k[6] || "", lv: k[7], hp: k[8], window: k[9], ...(k[10] ? { lesser: true } : {}),
+    : { kind: k[0] === "pop" && isAbyssea(k[1]) ? "aby" : k[0], zone: k[1], sp: k[2], name: k[3], x: k[4], z: k[5], grid: k[6] || "", lv: k[7], hp: k[8], window: k[9], ...(k[10] ? { lesser: true } : {}),
       ...(k[11] ? { tier: k[11][0], ki: k[11][1], spots: k[11][2] } : {}), ...(k[12] ? { exp: k[12] } : {}) }));
 }
 

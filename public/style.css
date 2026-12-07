@@ -611,13 +611,14 @@ body.lb-open .pt-tip { display: flex; }
 .kp-hnm { --k: #f0c46a; width: 34px; height: 34px; border-width: 2.5px; box-shadow: 0 0 0 2px rgba(127, 29, 29, .85), 0 2px 8px rgba(0, 0, 0, .6); }
 .kp-hnm .kp-ico { width: 22px; height: 22px; }
 .kp-pop { --k: #e879f9; }
+.kp-aby { --k: #fb923c; }
 .kp-home { --k: #7dd3fc; width: 24px; height: 24px; }
 .kp-guide { --k: #86efac; width: 24px; height: 24px; }
 .kp-crag { --k: #67e8f9; }
 .kp-maw { --k: #c4b5fd; width: 24px; height: 24px; }
 .kp-waypoint { --k: #5eead4; width: 24px; height: 24px; }
 .kp-tp .kp-ico { width: 15px; height: 15px; }
-#map[data-zoom="far"] .kp-tp, #map[data-zoom="far"] .kp-pop { display: none; }
+#map[data-zoom="far"] .kp-tp { display: none; }
 #map[data-zoom="far"] .kp { width: 20px; height: 20px; border-width: 1.5px; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
 #map[data-zoom="far"] .kp .kp-ico { width: 13px; height: 13px; }
 @media (max-width: 720px) {
@@ -637,6 +638,7 @@ body.lb-open .pt-tip { display: flex; }
 .kp-sw .kp-ico { width: 15px; height: 15px; }
 .kp-f-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kp-f-pop { --k: #e879f9; }
+.kp-f-aby { --k: #fb923c; }
 .kp-f-home { --k: #7dd3fc; }
 .kp-f-guide { --k: #86efac; }
 .kp-f-crag { --k: #67e8f9; }
@@ -770,6 +772,7 @@ body.lb-open .pt-tip { display: flex; }
 }
 .kp-name b { margin-right: .3em; color: #ff8a8a; }
 .kp-pop .kp-name b { color: #f0abfc; }
+.kp-aby .kp-name b { color: #fdba74; }
 .kp-hnm .kp-name { --k: #f0c46a; }
 .kp-card:hover .kp-name, .kp-card:focus-visible .kp-name { background: var(--k); color: #18150f; }
 .kp-card:hover .kp-name b { color: #7f1d1d; }
@@ -873,6 +876,7 @@ body.lb-open .pt-tip { display: flex; }
 .nm-tags { margin: 0; font-size: 12px; color: var(--ink-2); text-transform: capitalize; }
 .nm-tag { padding: 0 6px; border-radius: 999px; border: 1px solid #f0c46a; color: #f0c46a; font-weight: 700; text-transform: none; }
 .nm-tag-pop { border-color: #e879f9; color: #f0abfc; }
+.nm-tag-aby { border-color: #fb923c; color: #fdba74; }
 .nm-title .nm-top { margin: 4px 0 0; font-size: 12.5px; }
 .nm-close { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--panel-line); background: none; color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; }
 .nm-close:hover { background: rgba(255, 255, 255, .08); }
@@ -900,7 +904,8 @@ body.lb-open .pt-tip { display: flex; }
 .kp.kp-card.kp-lesser { --sz: calc(var(--kp-s) * .62); --k: #d9b981; z-index: 3; }
 .kp-lesser .kp-name { max-width: calc(var(--sz) * 4.4); font-weight: 600; font-size: max(8.5px, calc(var(--sz) * .3)); border-color: rgba(217, 185, 129, .7); background: rgba(24, 21, 17, .8); }
 .kp-lesser .kp-name b { color: #e8c98f; }
-#map[data-zoom="far"] .kp-lesser { display: none; }
+/* (1.19.0) zoomed far out a lesser NM is a small picture too */
+#map[data-zoom="far"] .kp.kp-card.kp-lesser { --sz: calc(var(--kp-s) * .42); }
 .nm-tag-lesser { border-color: #d9b981; color: #e8c98f; }
 
 /* ---------- 1.17.0: Voidwalker NMs (each area's boss on the world map; the ladder on its card) ---------- */
@@ -908,7 +913,11 @@ body.lb-open .pt-tip { display: flex; }
 .kp.kp-card.kp-void { --sz: calc(var(--kp-s) * .8); z-index: 3; }
 .kp-void .kp-name { border-color: rgba(129, 140, 248, .75); }
 .kp-void .kp-name b { color: #c7d2fe; }
-#map[data-zoom="far"] .kp-void { display: none; }
+#map[data-zoom="far"] .kp.kp-card.kp-void { --sz: calc(var(--kp-s) * .5); }
+@media (max-width: 720px) {
+  #map[data-zoom="far"] .kp.kp-card.kp-lesser { --sz: calc(var(--kp-s) * .32); }
+  #map[data-zoom="far"] .kp.kp-card.kp-void { --sz: calc(var(--kp-s) * .38); }
+}
 .nm-tag-void { border-color: #818cf8; color: #c7d2fe; }
 /* hollow violet diamonds: not to be taken for the teleports' filled blue ones */
 .pt-vw > * { fill: rgba(30, 27, 75, .55); stroke: #a5b4fc; stroke-width: 0.42; }

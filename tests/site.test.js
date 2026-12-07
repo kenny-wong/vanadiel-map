@@ -63,3 +63,15 @@ test("the tile pyramid is complete", () => {
   }
   assert.ok(existsSync(new URL(`public/tiles/overview.${info.format}`, root)));
 });
+
+test("every NM card kind has its colour, switch colour and card tag in the stylesheet, and none hides when zoomed far out", async () => {
+  const { BIG_KINDS } = await import("../public/js/mobs.js");
+  const css = read("public/style.css");
+  for (const k of BIG_KINDS) {
+    if (k === "hnm") continue; // (the default colours)
+    assert.match(css, new RegExp(`\\.kp-${k}[ ,][^}]*--k:`), `.kp-${k}`);
+    assert.match(css, new RegExp(`\\.kp-f-${k}[ ,{][^}]*--k:`), `.kp-f-${k}`);
+    assert.ok(!new RegExp(`data-zoom="far"\\][^{]*kp-${k}[^{]*\\{[^}]*display: none`).test(css), `${k} hidden on the far band`);
+  }
+  assert.ok(!/data-zoom="far"\][^{]*kp-lesser[^{]*\{[^}]*display: none/.test(css), "lesser NMs hidden on the far band");
+});

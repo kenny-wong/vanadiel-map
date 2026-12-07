@@ -145,6 +145,7 @@ export const STRINGS = {
   },
   kp_hnm: { en: "HNMs and big NMs", ja: "HNM・大型NM" },
   kp_pop: { en: "Big pop NMs", ja: "大型のトリガーNM" },
+  kp_aby: { en: "Abyssea NMs", ja: "アビセアのNM" },
   kp_void: { en: "Voidwalker NMs", ja: "ヴォイドウォーカーNM" },
   kp_home: { en: "Home points", ja: "ホームポイント" },
   kp_guide: { en: "Survival guides", ja: "サバイバルガイド" },
@@ -153,6 +154,7 @@ export const STRINGS = {
   kp_waypoint: { en: "Waypoints", ja: "ウェイポイント" },
   k_hnm: { en: "HNM / big NM", ja: "HNM・大型NM" },
   k_pop: { en: "Pop NM", ja: "トリガーNM" },
+  k_aby: { en: "Abyssea NM", ja: "アビセアのNM" },
   k_void: { en: "Voidwalker NM", ja: "ヴォイドウォーカーNM" },
   kpTag_void: { en: "VW", ja: "VW" },
   // Voidwalker: the ladder of abyssites (tools/voidwalker.py)
@@ -180,6 +182,7 @@ export const STRINGS = {
   kpTag_hnm: { en: "HNM", ja: "HNM" },
   kpSize: { en: "Monster picture size", ja: "モンスター画像の大きさ" },
   kpTag_pop: { en: "NM", ja: "NM" },
+  kpTag_aby: { en: "ABY", ja: "ABY" },
   kpTag_lesser: { en: "NM", ja: "NM" },
   k_lesser: { en: "Long-window NM (every 18-24 h or more)", ja: "長時間POPのNM（18〜24時間以上）" },
   k_home: { en: "Home point", ja: "ホームポイント" },

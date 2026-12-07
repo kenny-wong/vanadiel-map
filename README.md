@@ -54,10 +54,11 @@ area by the expansion that added it.
   and aggressive monsters well above you to watch out for. "Colour the map by it" colours every area by how good
   it is. While it is open, monster dots on the area maps take the check colours too.
 - **Key places on the world map**, each switched on or off: HNMs and big NMs (Land Kings, 25,000+ HP or a long
-  window), the lesser NMs that only come back every 18-24 hours (a smaller picture), and big pop NMs (18,000+ HP, and the server's "legendary" ones such as the gods of Ru'Aun Gardens), each
-  shown as the monster itself (BG Wiki's picture of it, its family or its model, cut out
-  of its backdrop) with a small name under it (red HNM tag); "Monster picture size" sets how big (50 px to start);
-  where they overlap, the one that matters more keeps its name; the strongest of an area with several has a gold
+  window), the lesser NMs that only come back every 18-24 hours (a smaller picture), big pop NMs (18,000+ HP, and the server's "legendary" ones such as the gods of Ru'Aun Gardens) and, on their
+  own switch, the pop NMs of Abyssea, each shown as the monster itself (its picture from BG Wiki or FFXIclopedia,
+  cut out of its backdrop, else its family's or its model's) with a small name under it (red HNM tag); "Monster
+  picture size" sets how big (50 px to start); zoomed in every one shows its name, at middle zoom the one that
+  matters more keeps its name where they overlap, and zoomed far out each is a small picture without a name; the strongest of an area with several has a gold
   star; a click pins a card with its level, HP, jobs, how it appears, behaviour and drops, and links to BG Wiki and
   FFXIclopedia; a picture of your own for an NM goes in `source/nm-pics/<NM name>.png` (git-ignored) and is
   used before the wiki's; each NM follows the expansion filter by the expansion it came with, counted as the
@@ -106,12 +107,17 @@ python tools/extract_game.py            # about 4 minutes; --size 512 for smalle
 node tools/build-quest-npcs.js          # quest / mission NPCs from the server (writes tools/quest-npcs.json)
 python tools/extract_points.py          # about a minute: NMs and those NPCs placed on the maps (public/game/points/)
 python tools/extract_mobs.py            # about 5 minutes: the monster library, key places (public/game/mobs*)
-python tools/fetch_pics.py              # about 2 minutes: the big NMs' pictures from BG Wiki (public/game/pics*)
+python tools/fetch_pics.py [--out dir]  # about 10 minutes the first time: the big NMs' pictures (public/game/pics*)
 ```
 
-`fetch_pics.py` asks BG Wiki's MediaWiki API for each big NM's page and keeps the picture named after the NM, else
-BG Wiki's picture of its family or of the model it uses, as a small WebP. They are screenshots of the game, so they
-stay in the git-ignored `public/game/` too; the page credits BG Wiki under the base map's credit.
+`fetch_pics.py` asks BG Wiki's MediaWiki API for each big NM's page and keeps the picture named after the NM; for an
+NM without one it asks FFXIclopedia's (the picture named after the NM, else the page's main picture), and only then
+falls back to BG Wiki's picture of its family or of the model it uses. Each is saved as a small WebP, cut out of its
+backdrop: its own transparency or a plain backdrop, else the screenshot is cut with OpenCV's GrabCut
+(`tools/cutout.py`; hints for pictures it gets wrong go in `tools/pic-cuts.json`). They are screenshots of the
+game, so they stay in the git-ignored `public/game/` too; the page credits both wikis under the base map's credit.
+`--out .cache/pics-stage` writes them elsewhere to look them over first; `.cache/pics-report.json` lists how each
+was cut and which NMs still have only a family picture.
 
 `extract_mobs.py` reads the server's `data/zones/*/mobs.yaml`, `regions.yaml` and `npcs.yaml` (with the modules'
 patches, as the server merges them), `data/ecosystems.yaml`, the era experience table and the Teleport spells'
