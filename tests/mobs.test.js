@@ -178,20 +178,27 @@ test("a ring of picture cards is wide enough for neighbours to stand clear", asy
   }
 });
 
-test("the strongest big NM of an area with several is picked by HP, then level", async () => {
-  const { strongestByZone } = await import("../public/js/mobs.js");
+test("the strongest big NM of a group with several is picked by HP, then level", async () => {
+  const { strongestByGroup, itemWords } = await import("../public/js/mobs.js");
   const places = [
-    { kind: "pop", zone: 33, name: "Jailer of Love", hp: 57000, lv: [90, 90] },
-    { kind: "pop", zone: 33, name: "Absolute Virtue", hp: 66000, lv: [92, 92] },
+    { kind: "pop", zone: 130, name: "Suzaku", hp: 25000, lv: [88, 90] },
+    { kind: "pop", zone: 130, name: "Genbu", hp: 19000, lv: [88, 90] },
+    { kind: "pop", zone: 178, name: "Kirin", hp: 60000, lv: [92, 92] },
     { kind: "hnm", zone: 5, name: "Alone", hp: 9000, lv: [70, 70] },
-    { kind: "home", zone: 33, name: "Home Point" },
+    { kind: "home", zone: 130, name: "Home Point" },
     { kind: "pop", zone: 7, name: "A", hp: 20000, lv: [80, 80] },
     { kind: "pop", zone: 7, name: "B", hp: 20000, lv: [85, 85] },
   ];
-  const top = strongestByZone(places);
-  assert.equal(top.get(33).name, "Absolute Virtue");
-  assert.equal(top.get(7).name, "B");
-  assert.equal(top.has(5), false); // a lone NM needs no mark
+  const byArea = strongestByGroup(places);
+  assert.equal(byArea.get(130).name, "Suzaku");
+  assert.equal(byArea.get(7).name, "B");
+  assert.equal(byArea.has(5), false); // a lone NM needs no mark
+  assert.equal(byArea.has(178), false);
+  // by region: the sky's strongest is Kirin, though it stands in another area than the four gods
+  const sky = new Set([130, 178]);
+  const byRegion = strongestByGroup(places, (p) => (sky.has(p.zone) ? "Tu'Lia" : `z${p.zone}`));
+  assert.equal(byRegion.get("Tu'Lia").name, "Kirin");
+  assert.equal(itemWords("seal_of_suzaku"), "Seal of Suzaku");
 });
 
 test("links to read more about a monster are built from its name", async () => {

@@ -65,6 +65,37 @@ def is_big_nm(nm):
     return hp >= 25000 or (lo >= 64800 and hp >= 10000) or lo >= 172800
 
 
+def pop_chain(nms, wanted):
+    """Which NM's drops pop which: {"zone:name": [needs, gives]}, needs = [[item, NM that drops it, its zone]] for
+    the items this NM is popped with, gives = [[item, NM it pops, its zone]] for this NM's drops. Only NMs out in the
+    world; an item dropped by more than four NMs is too common to be a chain."""
+    out_in_world = [n for n in nms if n.get("kind") in OPEN_NM_KINDS and n["zone"] in wanted]
+    dropped = {}
+    for n in out_in_world:
+        for d in n.get("drops") or []:
+            for item in ([d[0]] if d[0] else [g[0] for g in (d[2] if len(d) > 2 else [])]):
+                dropped.setdefault(str(item).lower(), set()).add((n["name"], n["zone"]))
+    out = {}
+    for n in out_in_world:
+        me = (n["name"], n["zone"])
+        for pop in (n.get("time") or {}).get("pops") or []:
+            for item in pop.get("items") or []:
+                key = str(item).lower()
+                sources = sorted(dropped.get(key, ()))
+                if len(sources) > 4:
+                    continue
+                for src in sources:
+                    if src == me:
+                        continue
+                    need = out.setdefault(f"{me[1]}:{me[0]}", [[], []])[0]
+                    give = out.setdefault(f"{src[1]}:{src[0]}", [[], []])[1]
+                    if [key, src[0], src[1]] not in need:
+                        need.append([key, src[0], src[1]])
+                    if [key, me[0], me[1]] not in give:
+                        give.append([key, me[0], me[1]])
+    return out
+
+
 def teleport_kind(folder, npc):
     """The kind of a teleport NPC ("home", "guide", "crag", "maw", "waypoint"), or None."""
     name = str(npc.get("display_name") or "")
@@ -392,7 +423,8 @@ def main():
         totals["hnm"] += len(hnms)
 
     fams = {sp: list(species[sp][:2]) for sp in sorted(used_species) if sp in species}
-    index = {"v": 1, "sp": fams, "exp": exp_table(server), "zones": zones_out, "keys": keys_out}
+    index = {"v": 1, "sp": fams, "exp": exp_table(server), "zones": zones_out, "keys": keys_out,
+             "chain": pop_chain(nmdata.get("nms") or [], wanted)}
     (OUT / "mobs.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     size = (OUT / "mobs.json").stat().st_size
     print(f"{len(zones_out)} areas: {totals['groups']} monster groups, {totals['spawns']} spawns, "

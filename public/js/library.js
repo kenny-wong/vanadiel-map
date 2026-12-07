@@ -3,7 +3,7 @@
 import {
   ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, conOf, detectsOf, ecoName, expandMobs, huntBand,
   fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets, ringRadius,
-  strongestByZone, studyLinks,
+  itemWords, strongestByGroup, studyLinks,
 } from "./mobs.js";
 import { bbox } from "./catalog.js";
 import { declutter } from "./labels.js";
@@ -105,8 +105,15 @@ export function setupMonsters(ctx) {
     }
   }
   // the strongest big NM of an area with several stands out (a star, a little larger, its name kept)
-  const topOf = strongestByZone(places);
-  const isTop = (p) => topOf.get(p.zone) === p;
+  // (within its region: the sky's is Kirin though it stands in the Shrine; Abyssea's areas each have their own)
+  const regionOf = (p) => {
+    const r = byId.get(p.zone)?.region;
+    return r && r !== "Abyssea" ? r : null;
+  };
+  const groupOf = (p) => (regionOf(p) ? `r:${regionOf(p)}` : `z:${p.zone}`);
+  const topOf = strongestByGroup(places, groupOf);
+  const isTop = (p) => topOf.get(groupOf(p)) === p;
+  const topWhere = (p) => (regionOf(p) ? ctx.regionLabel?.(regionOf(p)) || regionOf(p) : ctx.nameOf(byId.get(p.zone)));
   const kpIcon = (p) => (p.kind === "hnm" || p.kind === "pop" ? iconOf(...familyOf(p.sp)) : `k-${p.kind}`);
   // pictures of the big NMs (game/pics.json from tools/fetch_pics.py: BG Wiki's screenshots), by name
   // ("cut": the monster cut out of its backdrop, shown bare; "box": a screenshot, shown framed)
@@ -214,7 +221,7 @@ export function setupMonsters(ctx) {
       return (api.picHtml(p.name) || `<span class="kp-tip-pic kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`) + `<b>${esc(p.name)}</b>`
         + `<span class="tip-kind">${esc(tr(`k_${p.kind}`))} · ${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</span>`
         + (facts ? `<span class="tip-line">${esc(facts)}</span>` : "")
-        + (isTop(p) ? `<span class="tip-line nm-top">★ ${esc(tr("nmTop", { a: ctx.nameOf(z) }))}</span>` : "")
+        + (isTop(p) ? `<span class="tip-line nm-top">★ ${esc(tr("nmTop", { a: topWhere(p) }))}</span>` : "")
         + `<span class="tip-kind">${esc(where)}</span>${spot}<span class="tip-kind">${esc(tr("kpClickNm"))}</span>`;
     }
     return `<span class="kp-tip-pic kp-${p.kind}">${icon(`k-${p.kind}`, "kp-ico")}</span><b>${esc(p.name)}</b>`
@@ -277,6 +284,12 @@ export function setupMonsters(ctx) {
     const behave = row ? [isAggro(row) ? tr("aggressive") : tr("nmPassive"), row.flags & FLAG.link ? tr("linksTo") : "", det.length ? tr("detectsBy", { x: det.join(", ") }) : ""].filter(Boolean) : [];
     const drops = (nm?.d || []).map((x) => dropText(x, d.items, L()));
     const fact = (k, v) => (v ? `<dt>${esc(tr(k))}</dt><dd>${v}</dd>` : "");
+    // the pop chain: whose drops pop this one, and what its own drops pop
+    const [needs, gives] = raw.chain?.[`${p.zone}:${p.name}`] || [[], []];
+    const chainRows = (list, arrow) => list.map(([item, name, zone]) => {
+      const oz = byId.get(zone);
+      return `<span>${esc(itemWords(item))} ${arrow} <button type="button" class="link-btn nm-other" data-nm-zone="${zone}" data-nm-name="${esc(name)}">${esc(name)}</button>${oz && zone !== p.zone ? ` <small class="nm-in">${esc(ctx.nameOf(oz))}</small>` : ""}</span>`;
+    }).join("");
     const lines = (list) => list.map((l) => `<span>${esc(l)}</span>`).join("");
     const page = ctx.pics?.nm?.[p.name];
     const links = studyLinks(p.name, page?.[2] === "own" ? page[1] : null)
@@ -287,7 +300,7 @@ export function setupMonsters(ctx) {
           <h3 id="nmName">${esc(p.name)}</h3>
           <p class="nm-tags"><b class="nm-tag nm-tag-${p.kind}">${esc(tr(`k_${p.kind}`))}</b>${nm?.k ? ` ${esc(nmKindName(nm.k, L()))}` : ""}</p>
           <p class="nm-tags">${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</p>
-          ${isTop(p) ? `<p class="nm-top">★ ${esc(tr("nmTop", { a: ctx.nameOf(z) }))}</p>` : ""}
+          ${isTop(p) ? `<p class="nm-top">★ ${esc(tr("nmTop", { a: topWhere(p) }))}</p>` : ""}
         </div>
         <button type="button" class="nm-close" id="nmClose" aria-label="${esc(tr("nmClose"))}" title="${esc(tr("nmClose"))}">×</button>
       </header>
@@ -297,6 +310,8 @@ export function setupMonsters(ctx) {
         ${fact("nmHp", p.hp ? esc(Number(p.hp).toLocaleString()) : "")}
         ${fact("nmJobs", nm?.j?.length ? esc(nm.j.map((j) => j.toUpperCase()).join(" / ")) : "")}
         ${fact("nmAppears", appears.length ? lines(appears) : "")}
+        ${fact("nmNeeds", chainRows(needs, "←"))}
+        ${fact("nmGives", chainRows(gives, "→"))}
         ${fact("nmBehave", behave.length ? lines(behave) : "")}
         ${fact("nmDrops", drops.length ? `<span class="nm-drops">${lines(drops)}</span>` : "")}
       </dl>
@@ -317,6 +332,15 @@ export function setupMonsters(ctx) {
       $("nmClose").addEventListener("click", closeNm);
       $("nmGo").addEventListener("click", () => openArea(p));
       $("nmMap").addEventListener("click", () => openArea(p));
+      for (const b of nmCard.querySelectorAll(".nm-other")) {
+        b.addEventListener("click", () => {
+          // another NM of the chain: its own card when it is one of the big ones on the map, else its area's map
+          const zone = Number(b.dataset.nmZone), name = b.dataset.nmName;
+          const other = kpEls.find((k) => k.p.zone === zone && k.p.name === name && isBig(k.p));
+          if (other) openNm(other.p, other.el);
+          else openArea({ zone, kind: "hnm", name });
+        });
+      }
       $("nmLib").addEventListener("click", () => {
         $("mobBox").open = true;
         $("mobQuery").value = p.name;

@@ -170,6 +170,8 @@ export const STRINGS = {
   nmBehave: { en: "Behaviour", ja: "行動" },
   nmPassive: { en: "Not aggressive", ja: "ノンアクティブ" },
   nmDrops: { en: "Drops", ja: "ドロップ" },
+  nmNeeds: { en: "Pop items come from", ja: "トリガーの入手元" },
+  nmGives: { en: "Its drops pop", ja: "ドロップで呼び出せるNM" },
   nmTop: { en: "Strongest NM in {a}", ja: "{a}で最強のNM" },
   nmShowMap: { en: "Show on the area map", ja: "エリアマップで表示" },
   nmInLibrary: { en: "Open in the monster library", ja: "モンスター図鑑で開く" },

@@ -301,24 +301,30 @@ export function ringRadius(n, size, gap = 1.5) {
   return Math.max(Math.round(size * 0.9), Math.round((size * gap) / (2 * Math.sin(Math.PI / n))));
 }
 
-// The strongest big NM of each area that has two or more: Map zone -> place (most HP, then the higher level).
-export function strongestByZone(places) {
+// The strongest big NM of each group that has two or more (most HP, then the higher level): Map group -> place.
+// groupOf(place) names its group: its region (the strongest of the sky is Kirin, wherever in Tu'Lia it stands), or
+// its area.
+export function strongestByGroup(places, groupOf = (p) => p.zone) {
   const groups = new Map();
   for (const p of places) {
     if (p.kind !== "hnm" && p.kind !== "pop") continue;
-    (groups.get(p.zone) || groups.set(p.zone, []).get(p.zone)).push(p);
+    const key = groupOf(p);
+    (groups.get(key) || groups.set(key, []).get(key)).push(p);
   }
   const top = new Map();
-  for (const [zone, list] of groups) {
+  for (const [key, list] of groups) {
     if (list.length < 2) continue;
     const score = (p) => [p.hp || 0, p.lv?.[1] || 0];
-    top.set(zone, list.reduce((a, b) => {
+    top.set(key, list.reduce((a, b) => {
       const [ha, la] = score(a), [hb, lb] = score(b);
       return hb > ha || (hb === ha && lb > la) ? b : a;
     }));
   }
   return top;
 }
+
+// An item key as words: "seal_of_suzaku" -> "Seal of Suzaku".
+export const itemWords = (key) => String(key || "").replace(/_/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Of|The|And)\b/g, (w) => w.toLowerCase());
 
 // Where to read more about a monster: [{ site, url }] (BG Wiki, FFXIclopedia), by its name.
 export function studyLinks(name, page) {

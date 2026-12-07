@@ -1772,7 +1772,7 @@ async function main() {
   // ---- start ----
   const saved = loadSettings();
   lib = setupMonsters({
-    raw: mobsData, pics: picsData, zones, byId, viewer, mapEl, els, state, tr, esc, saved, paint, nameOf, layerOn, select, focusPlace, loadPoints,
+    raw: mobsData, pics: picsData, zones, byId, viewer, mapEl, els, state, tr, esc, saved, paint, nameOf, layerOn, select, focusPlace, loadPoints, regionLabel: (r) => regionName(r, names, state.lang),
     flyToBox, saveSettings, setGroup: setGroupSaved, refreshGroup, lastGroup: () => lastGroup, hotMobs,
     redrawPoints: () => {
       drawMiniPoints();

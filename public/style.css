@@ -893,3 +893,5 @@ body.lb-open .pt-tip { display: flex; }
 @media (max-width: 720px) {
   .nm-card { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; max-height: 62vh; }
 }
+.nm-facts dd small.nm-in { display: inline; }
+.nm-other { color: var(--accent); font-weight: 600; }
