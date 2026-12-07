@@ -81,7 +81,7 @@ let lib = { ok: false }; // the monster library (library.js), once the data is i
 
 async function main() {
   // game/ is made on this PC from the FFXI client (tools/extract_game.py); the page works without it
-  const [info, data, names, gameMaps, pointsIndex, exitsData, mobsData] = await Promise.all([
+  const [info, data, names, gameMaps, pointsIndex, exitsData, mobsData, picsData] = await Promise.all([
     getJson("tiles/info.json"),
     getJson("data/zones.json"),
     getJson("game/names.json"),
@@ -89,6 +89,7 @@ async function main() {
     getJson("game/points.json"), // {zone: [NMs, quest NPCs, mission NPCs]} (tools/extract_points.py)
     getJson("game/exits.json"), // {zone: [[to, map, px, py, grid, kind]]}: where each exit is on the area's map
     getJson("game/mobs.json"), // the monster library and the key places (tools/extract_mobs.py)
+    getJson("game/pics.json"), // pictures of the big NMs, from BG Wiki (tools/fetch_pics.py)
   ]);
   const logos = new Set(names?.logos || []);
   const zones = data.zones.filter((z) => EXP_BY_KEY[z.exp]);
@@ -1212,7 +1213,7 @@ async function main() {
       const lv = nm.lv ? `Lv${nm.lv[0]}${nm.lv[1] !== nm.lv[0] ? `-${nm.lv[1]}` : ""}` : "";
       const facts = [nm.sp ? nm.sp.replace(/_/g, " ") : "", nm.j ? nm.j.map((j) => j.toUpperCase()).join("/") : "", nm.hp ? `HP ${nm.hp}` : ""].filter(Boolean);
       const where = (nm.at || []).map((a) => a[3]).filter(Boolean);
-      return `<b>${esc(nm.n)}</b><span class="tip-exp pt-k"><span class="pt-ico pt-nm"></span>${esc([nmKindName(nm.k, lang), lv].filter(Boolean).join(" · "))}</span>`
+      return (lib.ok ? lib.picHtml(nm.n) : "") + `<b>${esc(nm.n)}</b><span class="tip-exp pt-k"><span class="pt-ico pt-nm"></span>${esc([nmKindName(nm.k, lang), lv].filter(Boolean).join(" · "))}</span>`
         + (facts.length ? `<span class="tip-kind">${esc(facts.join(" · "))}</span>` : "")
         + spawnLines(nm, d.items, lang).map((l) => `<span class="tip-line">${esc(l)}</span>`).join("")
         + (nm.how ? `<span class="tip-line tip-how">${esc(nm.how)}</span>` : "")
@@ -1623,7 +1624,7 @@ async function main() {
   // ---- start ----
   const saved = loadSettings();
   lib = setupMonsters({
-    raw: mobsData, zones, byId, viewer, mapEl, els, state, tr, esc, saved, paint, nameOf, layerOn, select, focusPlace,
+    raw: mobsData, pics: picsData, zones, byId, viewer, mapEl, els, state, tr, esc, saved, paint, nameOf, layerOn, select, focusPlace,
     flyToBox, saveSettings, setGroup: setGroupSaved, refreshGroup, lastGroup: () => lastGroup, hotMobs,
     redrawPoints: () => {
       drawMiniPoints();

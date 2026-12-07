@@ -45,9 +45,11 @@ area by the expansion that added it.
   and aggressive monsters well above you to watch out for. "Colour the map by it" colours every area by how good
   it is. While it is open, monster dots on the area maps take the check colours too.
 - **Key places on the world map**, each switched on or off: HNMs and big NMs (Land Kings, 25,000+ HP or a long
-  window) and big pop NMs, with their family's picture, placed inside their area; home points, survival guides,
-  the Teleport crags, Cavernous Maws and waypoints (when zoomed in). Point at one for its details, click it to open
-  its area with the place marked on the area's map.
+  window) and big pop NMs, each with a picture of the monster (from BG Wiki: its own, else its family's or model's);
+  home points, survival guides, the Teleport crags, Cavernous Maws and waypoints (when zoomed in). In the areas whose
+  drawing is fitted to the game's coordinates (most outdoor areas, plus Behemoth's Dominion and Valley of Sorrows)
+  each stands at its exact spawn spot, a pin's tip on it; elsewhere it is placed inside its area or around its
+  marker. Point at one for its details, click it to open its area with the place marked on the area's map.
 - Drag the side panel's right edge, or the info card's left edge, to change its width (arrow keys on the edge too;
   double-click for the default). The info card starts wide enough for a readable area map.
 - The address bar keeps the view, the selected area and the filter, so a link opens the same map.
@@ -84,7 +86,12 @@ python tools/extract_game.py            # about 4 minutes; --size 512 for smalle
 node tools/build-quest-npcs.js          # quest / mission NPCs from the server (writes tools/quest-npcs.json)
 python tools/extract_points.py          # about a minute: NMs and those NPCs placed on the maps (public/game/points/)
 python tools/extract_mobs.py            # about 5 minutes: the monster library, key places (public/game/mobs*)
+python tools/fetch_pics.py              # about 2 minutes: the big NMs' pictures from BG Wiki (public/game/pics*)
 ```
+
+`fetch_pics.py` asks BG Wiki's MediaWiki API for each big NM's page and keeps the picture named after the NM, else
+BG Wiki's picture of its family or of the model it uses, as a small WebP. They are screenshots of the game, so they
+stay in the git-ignored `public/game/` too; the page credits BG Wiki under the base map's credit.
 
 `extract_mobs.py` reads the server's `data/zones/*/mobs.yaml`, `regions.yaml` and `npcs.yaml` (with the modules'
 patches, as the server merges them), `data/ecosystems.yaml`, the era experience table and the Teleport spells'
@@ -107,7 +114,8 @@ World monitor does it (the picture, then the heights).
 | `tools/quest-npcs.json` | `node tools/build-quest-npcs.js [server folder]` | The NPCs quests and missions use, with their positions |
 | `tools/links.json` | `node tools/build-links.js [server folder]` | Zone lines (with where each exit is), boat / airship runs with their boarding doors, Cavernous Maws, from the server's zone data and `maws.lua` |
 | `tools/entrances.json` | by hand | Other ways in (Adoulin waypoint, Swirling Vortices, a few doors), each from its script |
-| `public/data/zones.json` | `npm run build:catalog` | What the page loads: areas + shapes + marker spots + links |
+| `tools/map-fits.json` | `python tools/fit_maps.py` (then reviewed by hand) | For each area drawn on the base map, how game x / z become world-map pixels |
+| `public/data/zones.json` | `npm run build:catalog` | What the page loads: areas + shapes + marker spots + links + fits |
 
 `make_zones.py` finds the zone maps drawn on the base map (inland pixels with many fine
 lines or a fill unlike the plain parchment), keeps the drawn areas that hold a seed and
@@ -117,3 +125,11 @@ also `numpy`, `opencv-python-headless` and `scipy` (development only).
 
 Areas without a seed or a point are placed in a ring around their parent zone and marked
 "not drawn on the map".
+
+`fit_maps.py` finds where each in-game map sits on the base map. The base map's areas are the in-game maps traced at a
+few fixed scales (most at 0.2915 world pixels per game unit, the San d'Oria side nearer 0.25), north up, so for each
+area it takes the outline of the in-game map (its ink along the edge of the walkable ground, read from the server's
+navmesh), tries those scales and every offset nearby, and keeps the one where the outline lies on the world map's
+lines. It saves a picture of each fit (the in-game map laid over the base map) in `.cache/fits/`; fits that are wrong
+go in the file's `reject` list, and areas drawn without an outline (found from their marker) in `marker`. It needs the
+client, the server's `navmeshes/`, and `numpy`, `opencv-python-headless`, `scipy` and `pillow`.

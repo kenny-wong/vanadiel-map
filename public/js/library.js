@@ -2,7 +2,7 @@
 // The words and sums are in mobs.js (DOM-free, tested); this wires them to the page. app.js passes what it shares.
 import {
   ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, conOf, detectsOf, ecoName, expandMobs, huntBand,
-  iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets,
+  fitPoint, iconOf, isAggro, isNm, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets,
 } from "./mobs.js";
 import { bbox } from "./catalog.js";
 import { span } from "./points.js";
@@ -60,11 +60,14 @@ export function setupMonsters(ctx) {
   const kpLayer = document.createElement("div");
   kpLayer.className = "kp-layer";
   viewer.markers.append(kpLayer);
-  // where each one goes: inside the area's outline when it is drawn, else in a ring around its marker
+  // where each one goes: its exact spot when the area's drawing is fitted to the game's coordinates (zone.fit),
+  // else inside the area's outline by the area's extent, else in a ring around its marker
   const ringN = new Map();
   for (const p of places) {
     const z = byId.get(p.zone);
-    p.at = z.shape ? placeOnShape(raw.zones[p.zone]?.ext, bbox(z.shape), z.shape, z.at, p.x, p.z) : null;
+    p.at = fitPoint(z.fit, p.x, p.z);
+    p.exact = !!p.at;
+    if (!p.at && z.shape) p.at = placeOnShape(raw.zones[p.zone]?.ext, bbox(z.shape), z.shape, z.at, p.x, p.z);
     if (!p.at && z.at) ringN.set(p.zone, (ringN.get(p.zone) || 0) + 1);
   }
   const ringI = new Map();
@@ -77,12 +80,22 @@ export function setupMonsters(ctx) {
     p.off = ringOffsets(ringN.get(p.zone))[i];
   }
   const kpIcon = (p) => (p.kind === "hnm" || p.kind === "pop" ? iconOf(...familyOf(p.sp)) : `k-${p.kind}`);
+  // pictures of the big NMs (game/pics.json from tools/fetch_pics.py: BG Wiki's screenshots), by name
+  const picOf = (name) => {
+    const f = ctx.pics?.nm?.[name];
+    return f ? `game/pics/${encodeURIComponent(f[0])}` : null;
+  };
+  api.picHtml = (name) => {
+    const src = picOf(name);
+    return src ? `<img class="tip-pic" src="${src}" alt="" loading="lazy"><span class="tip-src">${esc(tr("picFrom", { src: ctx.pics.src || "BG Wiki" }))}</span>` : "";
+  };
   const kpEls = [];
   places.forEach((p, i) => {
     if (!p.at) return;
     const b = document.createElement("button");
     b.type = "button";
-    b.className = `kp kp-${p.kind}${TP_KINDS.has(p.kind) ? " kp-tp" : ""}`;
+    const pic = p.kind === "hnm" || p.kind === "pop" ? picOf(p.name) : null;
+    b.className = `kp kp-${p.kind}${TP_KINDS.has(p.kind) ? " kp-tp" : ""}${p.exact ? " exact" : ""}${pic ? " has-pic" : ""}`;
     b.dataset.kp = String(i);
     b.style.left = `${p.at[0]}px`;
     b.style.top = `${p.at[1]}px`;
@@ -90,7 +103,7 @@ export function setupMonsters(ctx) {
       b.style.setProperty("--dx", `${p.off[0]}px`);
       b.style.setProperty("--dy", `${p.off[1]}px`);
     }
-    b.innerHTML = icon(kpIcon(p), "kp-ico");
+    b.innerHTML = pic ? `<img class="kp-pic" src="${pic}" alt="" loading="lazy" draggable="false">` : icon(kpIcon(p), "kp-ico");
     kpLayer.append(b);
     kpEls.push({ p, el: b });
   });
@@ -129,10 +142,11 @@ export function setupMonsters(ctx) {
       const [fam, eco] = familyOf(p.sp);
       const lv = p.lv ? `Lv${p.lv[0]}${p.lv[1] !== p.lv[0] ? `-${p.lv[1]}` : ""}` : "";
       const facts = [lv, p.hp ? `HP ${Number(p.hp).toLocaleString()}` : "", p.window ? `⟳ ${span(p.window, L())}` : ""].filter(Boolean).join(" · ");
-      return `<span class="kp-tip-pic kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span><b>${esc(p.name)}</b>`
+      const spot = `<span class="tip-kind">${esc(tr(p.exact ? "spotExact" : "spotNear"))}</span>`;
+      return (api.picHtml(p.name) || `<span class="kp-tip-pic kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`) + `<b>${esc(p.name)}</b>`
         + `<span class="tip-kind">${esc(tr(`k_${p.kind}`))} · ${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</span>`
         + (facts ? `<span class="tip-line">${esc(facts)}</span>` : "")
-        + `<span class="tip-kind">${esc(where)}</span><span class="tip-kind">${esc(tr("kpClick"))}</span>`;
+        + `<span class="tip-kind">${esc(where)}</span>${spot}<span class="tip-kind">${esc(tr("kpClick"))}</span>`;
     }
     return `<span class="kp-tip-pic kp-${p.kind}">${icon(`k-${p.kind}`, "kp-ico")}</span><b>${esc(p.name)}</b>`
       + `<span class="tip-kind">${esc(tr(`k_${p.kind}`))}</span><span class="tip-kind">${esc(where)}</span><span class="tip-kind">${esc(tr("kpClick"))}</span>`;
@@ -400,7 +414,16 @@ export function setupMonsters(ctx) {
   };
 
   // ---- language ----
+  // where the NM pictures come from, under the base map's credit
+  const picCredit = () => {
+    const el = $("picCredit");
+    if (!el || !ctx.pics?.nm) return;
+    const url = /^https:\/\//.test(ctx.pics.url || "") ? ctx.pics.url : "https://www.bg-wiki.com/";
+    el.innerHTML = esc(tr("picCredit")).replace("{src}", `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(ctx.pics.src || "BG Wiki")}</a>`);
+    el.hidden = false;
+  };
   api.applyLanguage = () => {
+    picCredit();
     fillEco();
     renderKeySwitches();
     renderLibrary();
@@ -409,6 +432,7 @@ export function setupMonsters(ctx) {
   };
 
   // ---- start ----
+  picCredit();
   $("mobBox").hidden = false;
   $("huntBox").hidden = false;
   $("huntLo").value = String(state.hunt.lo);

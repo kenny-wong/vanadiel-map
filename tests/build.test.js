@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCatalog, ringPositions } from "../tools/catalog-build.js";
+import { readFileSync } from "node:fs";
+import { buildCatalog, fitsByZone, ringPositions } from "../tools/catalog-build.js";
 
 test("ringPositions gives distinct spots around the anchor", () => {
   const pos = ringPositions([1000, 1000], 20);
@@ -92,4 +93,32 @@ test("zone line exits and ship runs come out of zone.yaml", async () => {
     { run: "manaclip_bibiki_tours", door: "_04s", voyage: ["manaclipper"], zone: 4 },
   ]);
   assert.deepEqual(pairs, [{ a: 248, b: 249, kind: "boat", via: ["ship_bound_for_selbina", "ship_bound_for_selbina_pirates", "ship_bound_for_mhaura"], doorA: "_6ww", doorB: "_6xw" }]);
+});
+
+test("fitsByZone keeps the tool's fits unless rejected, and hand-made fits win", () => {
+  const fits = {
+    fits: { 10: [0.29, 100, -0.29, 200, 1.1], 11: [0.26, 5, -0.26, 6, 4.2], 12: [0.3, "x", -0.3, 1] },
+    reject: [11],
+    manual: { 13: [0.25, 1, -0.25, 2] },
+  };
+  const m = fitsByZone(fits);
+  assert.deepEqual(m.get(10), [0.29, 100, -0.29, 200]);
+  assert.equal(m.has(11), false); // rejected
+  assert.equal(m.has(12), false); // not numbers
+  assert.deepEqual(m.get(13), [0.25, 1, -0.25, 2]);
+  assert.equal(fitsByZone(null).size, 0);
+  const out = buildCatalog([{ id: 10, name: "Field A", expansion: "original", kind: "field" }], {}, { shapes: {} }, [], { fits });
+  assert.deepEqual(out.zones[0].fit, [0.29, 100, -0.29, 200]);
+});
+
+test("tools/map-fits.json: every fit is a known area with sane numbers", () => {
+  const fits = JSON.parse(readFileSync(new URL("../tools/map-fits.json", import.meta.url), "utf8"));
+  const areas = new Set(JSON.parse(readFileSync(new URL("../tools/areas.json", import.meta.url), "utf8")).map((a) => a.id));
+  const m = fitsByZone(fits);
+  assert.ok(m.size >= 30, `only ${m.size} fits`);
+  for (const [id, [ax, bx, az, bz]] of m) {
+    assert.ok(areas.has(id), `fit for unknown area ${id}`);
+    assert.ok(ax > 0.2 && ax < 0.35 && Math.abs(az + ax) < 1e-9, `area ${id}: scale ${ax}, ${az}`);
+    assert.ok(bx > 0 && bx < 14400 && bz > 0 && bz < 6000, `area ${id}: offset ${bx}, ${bz}`);
+  }
 });

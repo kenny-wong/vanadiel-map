@@ -51,8 +51,20 @@ export function borderPoint(a, b, touch = 10, near = 80) {
   return bd <= near ? [Math.round(best[0]), Math.round(best[1])] : null;
 }
 
-export function buildCatalog(areas, places, shapesFile, links = [], { ships = [], entrances = [] } = {}) {
+// tools/map-fits.json -> Map(zone id -> [ax, bx, az, bz]): the hand-made fits, else the tool's unless rejected.
+export function fitsByZone(fits) {
+  const out = new Map();
+  if (!fits) return out;
+  const reject = new Set((fits.reject || []).map(Number));
+  const ok = (f) => Array.isArray(f) && f.length >= 4 && f.slice(0, 4).every(Number.isFinite);
+  for (const [id, f] of Object.entries(fits.fits || {})) if (!reject.has(Number(id)) && ok(f)) out.set(Number(id), f.slice(0, 4));
+  for (const [id, f] of Object.entries(fits.manual || {})) if (ok(f)) out.set(Number(id), f.slice(0, 4));
+  return out;
+}
+
+export function buildCatalog(areas, places, shapesFile, links = [], { ships = [], entrances = [], fits = null } = {}) {
   const shapes = shapesFile.shapes || {};
+  const fitOf = fitsByZone(fits);
   const byId = new Map(areas.map((a) => [String(a.id), a]));
   const byName = new Map(areas.map((a) => [a.name.toLowerCase(), a]));
   const zones = [];
@@ -84,6 +96,7 @@ export function buildCatalog(areas, places, shapesFile, links = [], { ships = []
       z.at = [Math.round(c.x), Math.round(c.y)];
     }
     if (places.points && places.points[id]) z.at = places.points[id];
+    if (fitOf.has(a.id)) z.fit = fitOf.get(a.id); // game x, z -> world (tools/fit_maps.py)
     if (z.at) anchorOf.set(a.id, z.at);
     zones.push(z);
   }

@@ -725,3 +725,32 @@ body.lb-open .pt-tip { display: flex; }
 .mob-spawn polygon { fill: rgba(240, 196, 106, .28); stroke: #f0c46a; stroke-width: calc(var(--u) * 1.6); stroke-linejoin: round; pointer-events: none; }
 .mob-spawn .spot { fill: #f0c46a; stroke: #1c1a16; stroke-width: calc(var(--u) * 1); r: calc(var(--u) * 3.2); pointer-events: none; }
 .pt-tip .mob-ico { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* ---- 1.8.0: big NMs at their spawn spot, with their picture ---- */
+.kp-pic { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; pointer-events: none; user-select: none; }
+.kp.has-pic { overflow: visible; background: #18150f; }
+.kp-hnm.has-pic { width: 42px; height: 42px; }
+.kp-pop.has-pic { width: 34px; height: 34px; }
+.kp.has-pic:hover, .kp.has-pic:focus-visible { background: #18150f; box-shadow: 0 0 0 3px var(--k), 0 3px 10px rgba(0, 0, 0, .7); }
+/* at its exact spot: the badge stands above the spot, its tail's tip on it */
+.kp.exact { transform: scale(var(--inv)) translate(-50%, calc(-100% - 8px)) translate(var(--dx, 0px), var(--dy, 0px)); }
+.kp.exact::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top: 9px solid var(--k);
+  border-bottom: 0;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .6));
+}
+#map[data-zoom="far"] .kp.has-pic { width: 24px; height: 24px; }
+#map[data-zoom="far"] .kp.exact { transform: scale(var(--inv)) translate(-50%, calc(-100% - 5px)); }
+#map[data-zoom="far"] .kp.exact::before { margin-left: -4px; border-width: 4px; border-top-width: 6px; border-bottom: 0; }
+@media (max-width: 720px) {
+  #map[data-zoom="far"] .kp.has-pic { width: 18px; height: 18px; }
+}
+.tip .tip-pic { display: block; width: 150px; max-width: 100%; height: 100px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .18); margin-bottom: 2px; }
+.tip .tip-src { display: block; font-size: 10px; opacity: .6; margin-bottom: 4px; }
+.credit a { color: inherit; }

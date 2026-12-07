@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   CONS, ECOSYSTEMS, FLAG, HUNT_COLORS, KEY_KINDS, areaMonsters, baseExp, conOf, detectsOf, ecoName, expandMobs,
-  huntArea, huntBand, iconOf, inRings, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets,
+  fitPoint, huntArea, huntBand, iconOf, inRings, keyPlaces, levelText, library, placeOnShape, rankHunting, ringOffsets,
 } from "../public/js/mobs.js";
 import { STRINGS } from "../public/js/i18n.js";
 import { GROUP_MODES, groupColor, groupKey, groupOrder } from "../public/js/groups.js";
@@ -157,4 +157,13 @@ test("marks around one marker form a ring, wider when there are many", () => {
   assert.deepEqual(four.map(([x, y]) => [Math.round(x), Math.round(y)]), [[0, -20], [20, 0], [0, 20], [-20, 0]]);
   const many = ringOffsets(10);
   assert.ok(Math.hypot(...many[0]) > 20);
+});
+
+test("fitPoint puts a game position on the world map through an area's fit", () => {
+  const fit = [0.2915, 8000, -0.2915, 2500];
+  assert.deepEqual(fitPoint(fit, 100, 200), [8029.2, 2441.7]);
+  assert.deepEqual(fitPoint(fit, 0, 0), [8000, 2500]);
+  assert.equal(fitPoint(null, 1, 2), null);
+  assert.equal(fitPoint(fit, null, 2), null);
+  assert.equal(fitPoint([1, 2, 3], 1, 2), null);
 });

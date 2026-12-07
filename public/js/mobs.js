@@ -276,6 +276,14 @@ export function placeOnShape(ext, box, rings, anchor, x, z) {
   return [Math.round(px), Math.round(py)];
 }
 
+// Where a place in an area (game x, z) is on the world map when the area's drawing has been fitted to the game's
+// coordinates (zone.fit = [ax, bx, az, bz], tools/fit_maps.py): its exact spot. null without a fit or a position.
+export function fitPoint(fit, x, z) {
+  if (!Array.isArray(fit) || fit.length !== 4 || x == null || z == null) return null;
+  const [ax, bx, az, bz] = fit;
+  return [Math.round((ax * x + bx) * 10) / 10, Math.round((az * z + bz) * 10) / 10];
+}
+
 // Offsets in screen pixels for n marks around one point (an area shown as a marker): a ring from the top, clockwise.
 export function ringOffsets(n, radius = 20) {
   if (n <= 0) return [];

@@ -119,6 +119,13 @@ export const STRINGS = {
   connects: { en: "Connects to ({n})", ja: "つながっているエリア（{n}）" },
   // key places on the world map
   keyPlaces: { en: "Key places on the map", ja: "地図上の主要地点" },
+  spotExact: { en: "At its spawn spot on the map", ja: "地図上の出現地点" },
+  spotNear: { en: "Spot approximate (the area isn't traced on the map)", ja: "おおよその位置（エリアが地図上で未計測）" },
+  picFrom: { en: "Picture: {src}", ja: "画像：{src}" },
+  picCredit: {
+    en: "Monster pictures: {src} (screenshots of FINAL FANTASY XI, © SQUARE ENIX).",
+    ja: "モンスター画像：{src}（FINAL FANTASY XI のスクリーンショット、© SQUARE ENIX）。",
+  },
   kp_hnm: { en: "HNMs and big NMs", ja: "HNM・大型NM" },
   kp_pop: { en: "Big pop NMs", ja: "大型のトリガーNM" },
   kp_home: { en: "Home points", ja: "ホームポイント" },
