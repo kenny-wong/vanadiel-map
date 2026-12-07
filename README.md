@@ -23,7 +23,8 @@ area by the expansion that added it.
 - **NMs, quest NPCs and mission NPCs** on each area's in-game map (the info card's map and the large view): point
   at a mark, or a name in the lists under the map, for the details (level, family, how it spawns, drops; the quests
   and missions an NPC is part of). Switch each kind on or off. The world map's tooltip counts them per area.
-- Drag the side panel's right edge to make it wider (arrow keys on the edge too; double-click for the default).
+- Drag the side panel's right edge, or the info card's left edge, to change its width (arrow keys on the edge too;
+  double-click for the default). The info card starts wide enough for a readable area map.
 - The address bar keeps the view, the selected area and the filter, so a link opens the same map.
 - English or Japanese (EN / 日本語 beside the search): area and region names, expansion names and the page's words.
   Search finds an area by either language's name.

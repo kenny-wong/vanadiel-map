@@ -15,7 +15,7 @@
   <section id="panel" class="panel" aria-label="Map controls">
     <div class="brand">
       <h1 data-i18n="title">Vana'diel Atlas</h1>
-      <span class="ver" id="version">v1.4.0</span>
+      <span class="ver" id="version">v1.4.1</span>
       <button id="panelToggle" class="icon-btn" aria-expanded="true" aria-controls="panelBody" data-i18n-title="panel" title="Show or hide the controls">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
@@ -100,7 +100,8 @@
     <button id="infoClose" class="icon-btn close" data-i18n-title="close" title="Close (Esc)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
-    <div id="infoBody"></div>
+    <div id="infoBody" class="info-body"></div>
+    <div id="infoResize" class="side-resize info-resize" role="separator" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="900" aria-valuenow="460" tabindex="0" data-i18n-aria="resize" aria-label="Drag to change the width" data-i18n-title="resize" title="Drag to change the width"></div>
   </aside>
 
   <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="lbTitle">

@@ -91,3 +91,12 @@ test("the panel's width stays between 280 and 720 px and leaves room for the map
   assert.equal(panelWidth(700, 800), 640); // 160 px of map stay visible
   assert.equal(panelWidth("junk", 1600), PANEL_WIDTH);
 });
+
+test("the info card is wide enough for its map by default and can be dragged from 300 to 900 px", async () => {
+  const { INFO_WIDTH, infoWidth } = await import("../public/js/view.js");
+  assert.equal(infoWidth(undefined, 1600), INFO_WIDTH);
+  assert.ok(INFO_WIDTH >= 440);
+  assert.equal(infoWidth(100, 1600), 300);
+  assert.equal(infoWidth(2000, 1600), 900);
+  assert.equal(infoWidth(800, 900), 740); // 160 px of map stay visible
+});

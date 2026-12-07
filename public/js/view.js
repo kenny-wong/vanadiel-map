@@ -97,12 +97,17 @@ export function parseHash(hash) {
   return out;
 }
 
-// The side panel's width when dragged: at least 280 px, at most 720 px, and always leaving 160 px of map.
-export const PANEL_WIDTH = 316;
-export function panelWidth(w, screenW) {
-  const max = Math.max(280, Math.min(720, screenW - 160));
-  return Math.round(Math.min(max, Math.max(280, Number(w) || PANEL_WIDTH)));
+// A dragged side box's width: between min and max, always leaving 160 px of map; junk gives the default.
+function sideWidth(w, screenW, def, min, max) {
+  const top = Math.max(min, Math.min(max, screenW - 160));
+  return Math.round(Math.min(top, Math.max(min, Number(w) || def)));
 }
+// the controls panel (left): 280-720 px
+export const PANEL_WIDTH = 316;
+export const panelWidth = (w, screenW) => sideWidth(w, screenW, PANEL_WIDTH, 280, 720);
+// the area's info card (right), wide enough for its map by default: 300-900 px
+export const INFO_WIDTH = 460;
+export const infoWidth = (w, screenW) => sideWidth(w, screenW, INFO_WIDTH, 300, 900);
 
 // Zoom band for what the map shows: "far" (whole world), "mid", or "near".
 export function zoomBand(s) {

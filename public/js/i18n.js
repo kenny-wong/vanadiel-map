@@ -79,7 +79,7 @@ export const STRINGS = {
   ptCounts: { en: "NMs {nm} · quest NPCs {q} · mission NPCs {m}", ja: "NM {nm}・クエストNPC {q}・ミッションNPC {m}" },
   expandAll: { en: "Expand all", ja: "すべて開く" },
   collapseAll: { en: "Collapse all", ja: "すべて閉じる" },
-  resize: { en: "Drag to change the panel's width (double-click to reset)", ja: "ドラッグでパネルの幅を変更（ダブルクリックで元に戻す）" },
+  resize: { en: "Drag to change the width (double-click to reset)", ja: "ドラッグで幅を変更（ダブルクリックで元に戻す）" },
   connects: { en: "Connects to ({n})", ja: "つながっているエリア（{n}）" },
   mapCredit: {
     en: "Area maps from your FFXI client (© Square Enix); HD maps where installed by Remapster (spalose, CC BY-SA 4.0).",

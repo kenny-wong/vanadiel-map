@@ -1,5 +1,5 @@
 import { MapViewer } from "./viewer.js";
-import { PANEL_WIDTH, centreOn, fitView, formatHash, panelWidth, parseHash, screenToWorld, viewForBox, worldToScreen, zoomBand } from "./view.js";
+import { INFO_WIDTH, PANEL_WIDTH, centreOn, fitView, formatHash, infoWidth, panelWidth, parseHash, screenToWorld, viewForBox, worldToScreen, zoomBand } from "./view.js";
 import {
   EXPANSIONS, EXP_BY_KEY, EXP_KEYS, bbox, countByExpansion, filterZones,
   ringsToPath, timelineIndex, upTo,
@@ -27,6 +27,7 @@ const state = {
   names: "main", // names on the map: off, main (page language), both
   links: true,
   panelW: PANEL_WIDTH, // the side panel's width on wide screens, dragged by its right edge
+  infoW: INFO_WIDTH, // the info card's width on wide screens, dragged by its left edge
   collapsed: {}, // list groups folded away, per grouping: { land: ["quon", ...] }
   pts: { nm: true, q: true, m: true }, // NMs, quest NPCs, mission NPCs shown on the area maps
 };
@@ -52,6 +53,7 @@ function saveSettings() {
     names: state.names,
     links: state.links,
     panelW: state.panelW,
+    infoW: state.infoW,
     collapsed: state.collapsed,
     pts: state.pts,
   };
@@ -513,37 +515,54 @@ async function main() {
     $("panelResize").setAttribute("aria-valuenow", String(state.panelW));
     placePointer();
   }
-  const resizer = $("panelResize");
-  resizer.addEventListener("pointerdown", (ev) => {
-    ev.preventDefault();
-    resizer.setPointerCapture(ev.pointerId);
-    document.body.classList.add("resizing");
+  // the info card's width, the same way from its left edge (dragging left makes it wider)
+  function setInfoWidth(w) {
+    state.infoW = infoWidth(w, window.innerWidth);
+    $("info").style.setProperty("--info-w", `${state.infoW}px`);
+    $("infoResize").setAttribute("aria-valuenow", String(state.infoW));
+    sizePoints($("miniPts"));
+  }
+  // a drag handle: width(pointer x) while dragging, `grow` = +1 when the arrow right widens it, -1 when left does
+  function resizeHandle(handle, { width, set, current, reset, grow }) {
+    handle.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      handle.setPointerCapture(ev.pointerId);
+      document.body.classList.add("resizing");
+    });
+    handle.addEventListener("pointermove", (ev) => {
+      if (handle.hasPointerCapture(ev.pointerId)) set(width(ev.clientX));
+    });
+    const end = (ev) => {
+      if (!handle.hasPointerCapture(ev.pointerId)) return;
+      handle.releasePointerCapture(ev.pointerId);
+      document.body.classList.remove("resizing");
+      saveSettings();
+    };
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+    handle.addEventListener("dblclick", () => {
+      set(reset);
+      saveSettings();
+    });
+    handle.addEventListener("keydown", (ev) => {
+      const step = { ArrowLeft: -16, ArrowRight: 16 }[ev.key];
+      if (!step) return;
+      ev.preventDefault();
+      ev.stopPropagation(); // not the map's arrow keys
+      set(current() + step * grow);
+      saveSettings();
+    });
+  }
+  resizeHandle($("panelResize"), {
+    width: (x) => x - $("panel").getBoundingClientRect().left, set: setPanelWidth, current: () => state.panelW, reset: PANEL_WIDTH, grow: 1,
   });
-  resizer.addEventListener("pointermove", (ev) => {
-    if (!resizer.hasPointerCapture(ev.pointerId)) return;
-    setPanelWidth(ev.clientX - $("panel").getBoundingClientRect().left);
+  resizeHandle($("infoResize"), {
+    width: (x) => $("info").getBoundingClientRect().right - x, set: setInfoWidth, current: () => state.infoW, reset: INFO_WIDTH, grow: -1,
   });
-  const endResize = (ev) => {
-    if (!resizer.hasPointerCapture(ev.pointerId)) return;
-    resizer.releasePointerCapture(ev.pointerId);
-    document.body.classList.remove("resizing");
-    saveSettings();
-  };
-  resizer.addEventListener("pointerup", endResize);
-  resizer.addEventListener("pointercancel", endResize);
-  resizer.addEventListener("dblclick", () => {
-    setPanelWidth(PANEL_WIDTH);
-    saveSettings();
+  window.addEventListener("resize", () => {
+    setPanelWidth(state.panelW);
+    setInfoWidth(state.infoW);
   });
-  resizer.addEventListener("keydown", (ev) => {
-    const step = { ArrowLeft: -16, ArrowRight: 16 }[ev.key];
-    if (!step) return;
-    ev.preventDefault();
-    ev.stopPropagation(); // not the map's arrow keys
-    setPanelWidth(state.panelW + step);
-    saveSettings();
-  });
-  window.addEventListener("resize", () => setPanelWidth(state.panelW));
 
   // ---- tooltip ----
   const tip = $("tip");
@@ -1165,6 +1184,7 @@ async function main() {
   }
   setPanel(saved.panel ?? window.innerWidth > 720);
   setPanelWidth(saved.panelW ?? PANEL_WIDTH);
+  setInfoWidth(saved.infoW ?? INFO_WIDTH);
   if (saved.pts && typeof saved.pts === "object") for (const k of POINT_KINDS) if (typeof saved.pts[k] === "boolean") state.pts[k] = saved.pts[k];
   if (saved.collapsed && typeof saved.collapsed === "object") {
     for (const m of GROUP_MODES) if (Array.isArray(saved.collapsed[m])) state.collapsed[m] = saved.collapsed[m].map(String);
