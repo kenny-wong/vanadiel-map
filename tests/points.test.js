@@ -51,6 +51,7 @@ test("placesOn gives the marks of one floor for the kinds switched on", () => {
   };
   const on = { nm: true, q: true, m: true };
   assert.deepEqual(placesOn(data, 0, on).map((p) => `${p.kind}:${p.i}`), ["nm:0", "q:0", "q m:1"]);
+  assert.deepEqual(placesOn({ ...data, exits: [[230, 0, 1, 1, "A-1", "walk"]] }, 0, { ...on, exit: true }).map((p) => p.kind).at(-1), "exit"); // exits on top
   assert.deepEqual(placesOn(data, 1, on).map((p) => `${p.kind}:${p.i}`), ["nm:0", "m:2"]);
   assert.deepEqual(placesOn(data, 0, { nm: false, q: false, m: true }).map((p) => `${p.kind}:${p.i}`), ["m:1"]);
   assert.deepEqual(pointKinds({ q: [], m: ["y"] }, false), ["m"]);

@@ -1,7 +1,7 @@
 // Notorious monsters and quest / mission NPCs on an area's map: the words for their details, free of the DOM.
 // The data is game/points/<zone>.json (tools/extract_points.py); a place is [map, px, py, grid] on the 512 picture.
 
-export const POINT_KINDS = ["nm", "q", "m"];
+export const POINT_KINDS = ["exit", "nm", "q", "m"];
 
 const NM_KINDS = {
   king: { en: "Land King", ja: "ランドキング" },
@@ -127,19 +127,25 @@ export function pointKinds(p, isNm) {
   return [p.q?.length ? "q" : null, p.m?.length ? "m" : null].filter(Boolean);
 }
 
-// The places on one floor (map number) of the kinds that are switched on: [{ kind, i, x, y, grid }].
+// The places on one floor (map number) of the kinds that are switched on: [{ kind, i, x, y, grid, to? }].
+// data.exits: [[to, map, px, py, grid, kind], ...] (game/exits.json), drawn last so they sit on top.
 export function placesOn(data, map, on) {
   const out = [];
   if (!data) return out;
   if (on.nm) {
-    data.nm.forEach((nm, i) => {
+    (data.nm || []).forEach((nm, i) => {
       for (const at of nm.at || []) if (at[0] === map) out.push({ kind: "nm", i, x: at[1], y: at[2], grid: at[3] });
     });
   }
-  data.npc.forEach((n, i) => {
+  (data.npc || []).forEach((n, i) => {
     if (!n.at || n.at[0] !== map) return;
     const kinds = pointKinds(n, false).filter((k) => on[k]);
     if (kinds.length) out.push({ kind: kinds.join(" "), i, x: n.at[1], y: n.at[2], grid: n.at[3] });
   });
+  if (on.exit) {
+    (data.exits || []).forEach((e, i) => {
+      if (e[1] === map) out.push({ kind: "exit", i, x: e[2], y: e[3], grid: e[4], to: e[0] });
+    });
+  }
   return out;
 }

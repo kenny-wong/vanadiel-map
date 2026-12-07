@@ -20,6 +20,11 @@ area by the expansion that added it.
 - Search any of the ~290 areas (`/`), open the full list (grouped like the map, each area in both languages),
   click an area for its details. Pointing at an area in the list rings it on the map, or shows an arrow to it.
   Fold the list's groups one by one, or all at once (Expand all / Collapse all); the folds are remembered.
+- **Way to another area**: in an area's card, type where to go (or pick it on the map) for the route: each step
+  with how you get there (walk, boat, airship, Cavernous Maw, Swirling Vortex, waypoint...) and the grid square of
+  the exit or boarding door on the area's map. The route is drawn on the world map and kept in the address.
+- **Exits** on each area's map (green squares): point at one to see where it leads, click it to go there. The card's
+  "Connects to" list gives each neighbour's exit squares too. Region names on the world map zoom to their region.
 - **NMs, quest NPCs and mission NPCs** on each area's in-game map (the info card's map and the large view): point
   at a mark, or a name in the lists under the map, for the details (level, family, how it spawns, drops; the quests
   and missions an NPC is part of). Switch each kind on or off. The world map's tooltip counts them per area.
@@ -74,7 +79,8 @@ World monitor does it (the picture, then the heights).
 | `public/data/zone-shapes.json` | `python tools/make_zones.py` | One outline per drawn zone |
 | `tools/areas.json` | by hand | Every area: name, expansion, type, region, parent |
 | `tools/quest-npcs.json` | `node tools/build-quest-npcs.js [server folder]` | The NPCs quests and missions use, with their positions |
-| `tools/links.json` | `node tools/build-links.js [server folder]` | Which areas join by a zone line, from LandSandBoat `data/zones/*/zone.yaml` |
+| `tools/links.json` | `node tools/build-links.js [server folder]` | Zone lines (with where each exit is), boat / airship runs with their boarding doors, Cavernous Maws, from the server's zone data and `maws.lua` |
+| `tools/entrances.json` | by hand | Other ways in (Adoulin waypoint, Swirling Vortices, a few doors), each from its script |
 | `public/data/zones.json` | `npm run build:catalog` | What the page loads: areas + shapes + marker spots + links |
 
 `make_zones.py` finds the zone maps drawn on the base map (inland pixels with many fine

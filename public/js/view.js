@@ -72,10 +72,11 @@ export function visibleTiles(v, screen, info, level, extra = 1) {
   return out;
 }
 
-// Address bar state: #@x,y,zoom&a=<area id>&e=<expansion keys>
-export function formatHash({ cx, cy, s, area, exps }) {
+// Address bar state: #@x,y,zoom&a=<area id>&r=<route destination id>&e=<expansion keys>
+export function formatHash({ cx, cy, s, area, route, exps }) {
   let h = `#@${Math.round(cx)},${Math.round(cy)},${+s.toFixed(4)}`;
   if (area != null) h += `&a=${area}`;
+  if (area != null && route != null) h += `&r=${route}`;
   if (exps) h += `&e=${exps.join(".")}`;
   return h;
 }
@@ -90,6 +91,8 @@ export function parseHash(hash) {
       if (s > 0) Object.assign(out, { cx: Number(m[1]), cy: Number(m[2]), s });
     } else if ((m = /^a=(\d{1,4})$/.exec(p))) {
       out.area = Number(m[1]);
+    } else if ((m = /^r=(\d{1,4})$/.exec(p))) {
+      out.route = Number(m[1]);
     } else if ((m = /^e=([a-z.]*)$/.exec(p))) {
       out.exps = m[1] ? m[1].split(".") : [];
     }

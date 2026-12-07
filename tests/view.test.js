@@ -100,3 +100,11 @@ test("the info card is wide enough for its map by default and can be dragged fro
   assert.equal(infoWidth(2000, 1600), 900);
   assert.equal(infoWidth(800, 900), 740); // 160 px of map stay visible
 });
+
+test("the address keeps a route's destination with its start area", async () => {
+  const { formatHash, parseHash } = await import("../public/js/view.js");
+  const h = formatHash({ cx: 10, cy: 20, s: 0.5, area: 100, route: 256 });
+  assert.equal(h, "#@10,20,0.5&a=100&r=256");
+  assert.equal(parseHash(h).route, 256);
+  assert.equal(formatHash({ cx: 10, cy: 20, s: 0.5, area: null, route: 256 }).includes("r="), false);
+});

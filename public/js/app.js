@@ -8,6 +8,7 @@ import { GROUP_MODES, LAND_BY_KEY, groupColor, groupKey, groupOrder, groupZones,
 import { declutter, edgePointer, labelPriority } from "./labels.js";
 import { areaName, expName, kindName, otherName, pickLang, regionName, t } from "./i18n.js";
 import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines } from "./points.js";
+import { buildGraph, exitsTowards, findRoute } from "./routes.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const SETTINGS_KEY = "vanadiel-map:settings:v1";
@@ -29,7 +30,9 @@ const state = {
   panelW: PANEL_WIDTH, // the side panel's width on wide screens, dragged by its right edge
   infoW: INFO_WIDTH, // the info card's width on wide screens, dragged by its left edge
   collapsed: {}, // list groups folded away, per grouping: { land: ["quon", ...] }
-  pts: { nm: true, q: true, m: true }, // NMs, quest NPCs, mission NPCs shown on the area maps
+  pts: { exit: true, nm: true, q: true, m: true }, // exits, NMs, quest NPCs, mission NPCs shown on the area maps
+  route: null, // { from, to, steps } (routes.js findRoute), drawn on the world map
+  picking: false, // the next area clicked on the map is the route's destination
 };
 
 function loadSettings() {
@@ -72,12 +75,13 @@ function markerGroup(z) {
 
 async function main() {
   // game/ is made on this PC from the FFXI client (tools/extract_game.py); the page works without it
-  const [info, data, names, gameMaps, pointsIndex] = await Promise.all([
+  const [info, data, names, gameMaps, pointsIndex, exitsData] = await Promise.all([
     getJson("tiles/info.json"),
     getJson("data/zones.json"),
     getJson("game/names.json"),
     getJson("game/maps.json"),
     getJson("game/points.json"), // {zone: [NMs, quest NPCs, mission NPCs]} (tools/extract_points.py)
+    getJson("game/exits.json"), // {zone: [[to, map, px, py, grid, kind]]}: where each exit is on the area's map
   ]);
   const logos = new Set(names?.logos || []);
   const zones = data.zones.filter((z) => EXP_BY_KEY[z.exp]);
@@ -175,7 +179,38 @@ async function main() {
     neighbours.get(a).push(zb);
     neighbours.get(b).push(za);
   }
+  // boats, airships and the hand-written entrances (waypoints, doors, portals) as dashed lines
+  const wayKind = new Map(); // "a-b" -> how the two connect other than walking
+  const addWay = (a, b, kind) => {
+    const za = byId.get(a), zb = byId.get(b);
+    if (!za || !zb) return;
+    wayKind.set(`${a}-${b}`, kind);
+    wayKind.set(`${b}-${a}`, kind);
+    if (!neighbours.get(a).includes(zb)) neighbours.get(a).push(zb);
+    if (!neighbours.get(b).includes(za)) neighbours.get(b).push(za);
+    if (!za.at || !zb.at) return;
+    const ln = document.createElementNS(SVGNS, "line");
+    ln.setAttribute("x1", za.at[0]);
+    ln.setAttribute("y1", za.at[1]);
+    ln.setAttribute("x2", zb.at[0]);
+    ln.setAttribute("y2", zb.at[1]);
+    ln.setAttribute("class", `link way way-${kind}`);
+    linkG.append(ln);
+    links.push({ a: za, b: zb, el: ln });
+  };
+  for (const [a, b, kind] of data.ships || []) addWay(a, b, kind);
+  for (const [a, b, kind] of data.entrances || []) addWay(a, b, kind);
   viewer.svg.append(linkG); // above the coloured areas, below the markers
+  const graph = buildGraph(data);
+  const wayName = (kind) => (kind && kind !== "walk" ? tr(`way${kind[0].toUpperCase()}${kind.slice(1)}`) : "");
+
+  // the route on the world map: a thick line through the areas on the way, numbered stops
+  const routeG = document.createElementNS(SVGNS, "g");
+  routeG.setAttribute("class", "route");
+  viewer.svg.append(routeG);
+  const routeStops = document.createElement("div");
+  routeStops.className = "route-stops";
+  viewer.markers.append(routeStops);
 
   // ---- names on the map: one per placed area, one per region with drawn areas ----
   const labels = []; // { key, el, kind, drawn, at, zone?, region?, offset, w, h }
@@ -192,6 +227,7 @@ async function main() {
   for (const [region, at] of regionAnchors(zones)) {
     const el = document.createElement("span");
     el.className = "lbl region";
+    el.dataset.region = region;
     el.style.left = `${at[0]}px`;
     el.style.top = `${at[1]}px`;
     lfrag.append(el);
@@ -491,7 +527,7 @@ async function main() {
     if (!b) return;
     const pts = zones.filter((z) => z.at && state.exps.has(z.exp) && groupKey(z, state.group) === b.dataset.leg)
       .flatMap((z) => (z.shape ? z.shape.flat() : [z.at]));
-    if (pts.length) viewer.flyTo(viewForBox(bbox([pts]), viewer.screen, 0.75, 0.6));
+    if (pts.length) flyToBox(bbox([pts]), 0.75, 0.6);
   });
 
   $("opacity").addEventListener("input", (ev) => {
@@ -581,6 +617,16 @@ async function main() {
       tip.hidden = true;
       return;
     }
+    const regionEl = ev.target.closest?.(".lbl.region");
+    if (regionEl) {
+      const r = regionEl.dataset.region;
+      const n = (regionZones.get(r) || []).filter((o) => state.exps.has(o.exp)).length;
+      const other = L() === "ja" ? r : names?.regions?.[r];
+      tip.innerHTML = `<b>${esc(regionName(r, names, L()))}</b>${other && other !== regionName(r, names, L()) ? `<span class="tip-sub">${esc(other)}</span>` : ""}<span class="tip-kind">${esc(tr("regionTip", { n }))}</span>`;
+      tip.hidden = false;
+      tip.style.transform = `translate(${Math.min(window.innerWidth - 240, ev.clientX + 14)}px, ${ev.clientY + 18}px)`;
+      return;
+    }
     const z = zoneOf(ev.target);
     if (!z || ev.target.classList.contains("off")) {
       tip.hidden = true;
@@ -608,13 +654,28 @@ async function main() {
   });
   mapEl.addEventListener("click", (ev) => {
     if (viewer.wasDrag()) return;
+    const region = ev.target.closest?.(".lbl.region")?.dataset.region;
+    if (region) {
+      flyToRegion(region);
+      return;
+    }
     const z = zoneOf(ev.target);
+    if (state.picking) {
+      if (z && state.selected != null) setRoute(state.selected, z.id);
+      return;
+    }
     if (z && !ev.target.classList.contains("off")) select(z.id, { fly: false });
     else if (!z) select(null);
   });
+  function flyToRegion(region) {
+    const pts = zones.filter((o) => o.region === region && o.at && state.exps.has(o.exp)).flatMap((o) => (o.shape ? o.shape.flat() : [o.at]));
+    if (pts.length) flyToBox(bbox([pts]), 0.75, 0.6);
+  }
 
   // ---- selection and the info panel ----
   function select(id, { fly = true } = {}) {
+    if (state.route && state.route.from !== id) clearRoute({ quiet: true });
+    setPicking(false);
     if (state.selected != null) for (const el of els.get(state.selected) || []) el.classList.remove("sel");
     state.selected = id;
     const z = id != null ? byId.get(id) : null;
@@ -638,9 +699,17 @@ async function main() {
   }
 
   function flyToZone(z) {
+    if (z.shape) flyToBox(bbox(z.shape), 0.6, 0.6);
+    else if (z.at) flyToBox({ x: z.at[0], y: z.at[1], w: 0, h: 0 }, 0.6, Math.max(viewer.view.s, 0.45));
+  }
+  // fly so a box of the world fills the map between the open panel (left) and the info card (right)
+  function flyToBox(box, pad = 0.75, maxS = 0.6) {
     const scr = viewer.screen;
-    if (z.shape) viewer.flyTo(viewForBox(bbox(z.shape), scr, 0.6, 0.6));
-    else if (z.at) viewer.flyTo(centreOn(z.at[0], z.at[1], Math.max(viewer.view.s, 0.45), scr));
+    const left = panelEdge();
+    const right = scr.w > 720 && !$("info").hidden ? $("info").getBoundingClientRect().left : scr.w;
+    const free = { w: Math.max(200, right - left), h: scr.h };
+    const v = viewForBox(box, free, pad, maxS);
+    viewer.flyTo({ ...v, x: v.x + left });
   }
 
   const link = (z) =>
@@ -686,11 +755,12 @@ async function main() {
         ${z.released ? `<dt>${esc(tr("added"))}</dt><dd>${esc(z.released)}</dd>` : ""}
         <dt>${esc(tr("onMap"))}</dt><dd>${where}</dd>
       </dl>
+      ${routeSection()}
       ${mapSection(z)}
       ${z.note && L() === "en" ? `<p class="note">${esc(z.note)}</p>` : ""}
       ${parent ? `<h3>${esc(tr("foundIn"))}</h3><p>${link(parent)}</p>` : ""}
       ${!parent && besideOf ? `<h3>${esc(tr("shownBeside"))}</h3><p>${link(besideOf)}</p>` : ""}
-      ${near.length ? `<h3>${esc(tr("connects", { n: near.length }))}</h3><div class="kids">${near.map(link).join("")}</div>` : ""}
+      ${near.length ? `<h3>${esc(tr("connects", { n: near.length }))}</h3><div class="kids">${near.map((o) => connRow(z, o)).join("")}</div>` : ""}
       ${kids.length ? `<h3>${esc(tr("reached", { n: kids.length }))}</h3><div class="kids">${kids.map(link).join("")}</div>` : ""}
       <p class="actions"><button class="btn" id="zoomTo">${esc(tr("zoomTo"))}</button></p>`;
     paint($("infoBody"));
@@ -713,14 +783,176 @@ async function main() {
       openLightbox(z, card.shown);
     });
     for (const b of $("infoBody").querySelectorAll("[data-floor]")) b.addEventListener("click", () => card.setFloor(Number(b.dataset.floor)));
-    if (floors.length && pointsIndex?.[z.id]) {
-      loadPoints(z.id).then((d) => {
-        if (infoCard !== card || !d) return;
-        card.data = d;
+    wireRoute(z);
+    const exitRows = exitsData?.[z.id] || [];
+    if (floors.length && (pointsIndex?.[z.id] || exitRows.length)) {
+      (pointsIndex?.[z.id] ? loadPoints(z.id) : Promise.resolve(null)).then((d) => {
+        if (infoCard !== card) return;
+        card.data = { nm: [], npc: [], items: {}, quests: {}, missions: {}, ...(d || {}), exits: exitRows };
         renderPointsUi();
       });
     }
   }
+
+  // ---- connections in the info card: each with how (boat, door...) and where its exits are on the map ----
+  function connRow(z, o) {
+    const kind = wayKind.get(`${z.id}-${o.id}`);
+    const grids = [...new Set(exitsTowards(exitsData, z.id, o.id).map((e) => e[4]).filter(Boolean))];
+    const meta = [wayName(kind), grids.join(", ")].filter(Boolean).join(" · ");
+    return `<div class="conn" data-exit-to="${o.id}">${link(o)}${meta ? `<span class="meta">${esc(meta)}</span>` : ""}</div>`;
+  }
+
+  // ---- the way to another area: from the info card's area to one typed, picked on the map or in the address ----
+  function routeSection() {
+    return `<h3>${esc(tr("routeH"))}</h3>
+      <div class="route-form">
+        <input id="routeTo" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(tr("routeTo"))}" aria-label="${esc(tr("routeTo"))}">
+        <button type="button" id="routePick" class="pt-f route-pick" aria-pressed="${state.picking}">${esc(tr("routePick"))}</button>
+      </div>
+      <ul id="routeSug" class="results route-sug" role="listbox" hidden></ul>
+      <p id="routeHint" class="note"${state.picking ? "" : " hidden"}>${esc(tr("routePicking"))}</p>
+      <div id="routeOut" class="route-out"></div>`;
+  }
+  function wireRoute(z) {
+    const input = $("routeTo"), sug = $("routeSug");
+    let found = [], active = 0;
+    const show = () => {
+      const q = input.value.trim();
+      found = q ? filterZones(zones, { query: q }).filter((o) => o.id !== z.id).slice(0, 8) : [];
+      active = Math.min(active, Math.max(0, found.length - 1));
+      sug.innerHTML = found.map((o, i) => `<li role="option" aria-selected="${i === active}" data-route-to="${o.id}" data-exp="${o.exp}"><span class="sw"></span><span class="nm">${esc(nameOf(o))}</span><span class="meta">${esc(otherName(o, names, L()))}</span></li>`).join("");
+      sug.hidden = !found.length;
+    };
+    input.addEventListener("input", () => {
+      active = 0;
+      show();
+    });
+    input.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (!found.length) return;
+        active = (active + (ev.key === "ArrowDown" ? 1 : -1) + found.length) % found.length;
+        show();
+      } else if (ev.key === "Enter" && found[active]) {
+        setRoute(z.id, found[active].id);
+      } else if (ev.key === "Escape") {
+        input.value = "";
+        sug.hidden = true;
+      }
+    });
+    sug.addEventListener("click", (ev) => {
+      const li = ev.target.closest("[data-route-to]");
+      if (li) setRoute(z.id, Number(li.dataset.routeTo));
+    });
+    $("routePick").addEventListener("click", () => setPicking(!state.picking));
+    if (state.route?.from === z.id) renderRouteOut();
+  }
+  function setPicking(on) {
+    state.picking = on;
+    mapEl.classList.toggle("picking", on);
+    $("routePick")?.setAttribute("aria-pressed", String(on));
+    if ($("routeHint")) $("routeHint").hidden = !on;
+  }
+  function setRoute(from, to, { fly = true } = {}) {
+    setPicking(false);
+    state.route = { from, to, steps: findRoute(graph, from, to) };
+    drawRoute();
+    drawMiniPoints(); // the exit the route leaves by stands out on the area map
+    if (infoCard?.z.id === from) {
+      $("routeTo").value = "";
+      $("routeSug").hidden = true;
+      renderRouteOut();
+    }
+    if (fly) flyToRoute();
+    writeHash();
+  }
+  function clearRoute({ quiet = false } = {}) {
+    state.route = null;
+    drawRoute();
+    if (!quiet) {
+      if ($("routeOut")) $("routeOut").innerHTML = "";
+      writeHash();
+    }
+  }
+  function flyToRoute() {
+    const pts = (state.route?.steps || []).map((s) => byId.get(s.id)?.at).filter(Boolean);
+    if (pts.length > 1) flyToBox(bbox([pts]), 0.8, 0.5);
+    else if (pts.length) flyToZone(byId.get(state.route.to));
+  }
+  function drawRoute() {
+    const steps = state.route?.steps || [];
+    mapEl.classList.toggle("has-route", steps.length > 1);
+    for (const el of document.querySelectorAll(".on-route")) el.classList.remove("on-route");
+    let lines = "", stops = "";
+    steps.forEach((s, i) => {
+      const z = byId.get(s.id);
+      for (const el of els.get(s.id) || []) el.classList.add("on-route");
+      if (!z?.at) return;
+      const prev = i ? byId.get(steps[i - 1].id) : null;
+      if (prev?.at) lines += `<line class="route-seg k-${s.kind}" x1="${prev.at[0]}" y1="${prev.at[1]}" x2="${z.at[0]}" y2="${z.at[1]}"/>`;
+      const cls = i === 0 ? "start" : i === steps.length - 1 ? "end" : "";
+      stops += `<span class="route-stop ${cls}" data-rstep="${i}" data-left="${z.at[0]}" data-top="${z.at[1]}">${i === 0 ? "" : i}</span>`;
+    });
+    routeG.innerHTML = lines;
+    routeStops.innerHTML = stops;
+    for (const el of routeStops.children) {
+      el.style.left = `${el.dataset.left}px`;
+      el.style.top = `${el.dataset.top}px`;
+    }
+  }
+  // the steps in words, with where to leave each area (exit grid squares from the client's maps)
+  function renderRouteOut() {
+    const out = $("routeOut");
+    const r = state.route;
+    if (!out || !r) return;
+    const name = (id) => (byId.get(id) ? nameOf(byId.get(id)) : String(id));
+    if (!r.steps) {
+      out.innerHTML = `<p class="note">${esc(tr("routeNone", { a: name(r.from), b: name(r.to) }))}</p><p class="route-actions"><button type="button" class="link-btn" id="routeClear">${esc(tr("routeClear"))}</button></p>`;
+    } else {
+      const grids = (a, b) => [...new Set(exitsTowards(exitsData, a, b).map((e) => e[4]).filter(Boolean))].join(", ");
+      const rows = r.steps.map((s, i) => {
+        if (i === 0) return `<li data-rstep="0"><span class="r-n start"></span><span class="r-txt"><b>${esc(name(s.id))}</b><span class="r-how">${esc(tr("routeStart"))}</span></span></li>`;
+        const p = r.steps[i - 1].id;
+        const g = grids(p, s.id);
+        let how;
+        if (s.kind === "walk") how = tr("rWalk", { p: name(p) }) + (g ? tr("rExit", { p: name(p), g }) : "");
+        else if (s.kind === "boat" || s.kind === "airship") {
+          how = tr(s.kind === "boat" ? "rBoat" : "rAirship", { p: name(p) }) + (g ? tr("rBoard", { g }) : "");
+          // the voyage that leaves from this port (its catalogue parent), not the pirates' copy
+          const vias = (s.via || []).filter((v) => byId.get(v)?.parent === p);
+          const via = vias.find((v) => !/Pirates/.test(byId.get(v)?.en || "")) ?? vias[0];
+          if (via != null) how += tr("rVia", { v: name(via) });
+        } else if (s.kind === "entry") how = tr("rEntry", { p: name(p) });
+        else {
+          const note = (s.note?.[L()] || s.note?.en || wayName(s.kind)).replace(/ \(scripts\/[^)]*\)/, "").replace(/; scripts\/[^)]*/, "");
+          how = tr("rWay", { w: note, p: name(p) }) + (g ? tr("rWayAt", { g }) : "");
+        }
+        return `<li data-rstep="${i}" data-route-zone="${s.id}"><span class="r-n${i === r.steps.length - 1 ? " end" : ""}">${i}</span><span class="r-txt"><b>${esc(name(s.id))}</b><span class="r-how">${esc(how)}</span></span></li>`;
+      }).join("");
+      out.innerHTML = `<p class="route-sum"><span>${esc(tr("routeCount", { n: r.steps.length }))}</span><span class="route-actions"><button type="button" class="link-btn" id="routeShow">${esc(tr("routeShow"))}</button> · <button type="button" class="link-btn" id="routeClear">${esc(tr("routeClear"))}</button></span></p><ol class="route-steps">${rows}</ol>`;
+      $("routeShow").addEventListener("click", flyToRoute);
+    }
+    $("routeClear").addEventListener("click", () => clearRoute());
+  }
+  // pointing at a step lights its area on the world map; clicking it flies there
+  document.addEventListener("pointerover", (ev) => {
+    const li = ev.target.closest?.(".route-steps li[data-rstep]");
+    if (li && state.route?.steps) setHover(byId.get(state.route.steps[Number(li.dataset.rstep)].id));
+  });
+  document.addEventListener("click", (ev) => {
+    const li = ev.target.closest?.(".route-steps li[data-rstep]");
+    if (li && state.route?.steps) flyToZone(byId.get(state.route.steps[Number(li.dataset.rstep)].id));
+  });
+  // pointing at a connection lights its exits on the area map (and shows their floor)
+  document.addEventListener("pointerover", (ev) => {
+    for (const g of document.querySelectorAll(".pts .pt.exit-hot")) g.classList.remove("exit-hot");
+    const row = ev.target.closest?.("#infoBody .conn[data-exit-to]");
+    if (!row || !infoCard?.data) return;
+    const to = Number(row.dataset.exitTo);
+    const first = infoCard.data.exits.find((e) => e[0] === to);
+    if (first) card0SetFloor(first[1]);
+    for (const g of document.querySelectorAll(`#miniPts .pt[data-to="${to}"]`)) g.classList.add("exit-hot");
+  });
 
   // ---- NMs and quest / mission NPCs on the area maps: marks, lists, details on hover ----
   let infoCard = null; // the info card's area: { z, floors, shown, data, setFloor }
@@ -729,17 +961,24 @@ async function main() {
     if (!ptsCache.has(id)) ptsCache.set(id, getJson(`game/points/${id}.json`));
     return ptsCache.get(id);
   }
-  const ptKey = (kind) => (kind === "nm" ? "nm" : "npc");
+  const ptKey = (kind) => (kind === "nm" || kind === "exit" ? kind : "npc");
   // marks for one floor; their size is set in screen pixels through --u (picture units per screen pixel)
   function drawPoints(svg, d, map) {
     if (!svg) return;
     const places = placesOn(d, map, state.pts);
     svg.innerHTML = places.map((p) => {
       const cls = p.kind.split(" ").map((k) => `pt-${k}`).join(" ");
-      const shape = p.kind === "nm" ? '<path d="M0 -1.15L1.15 0 0 1.15-1.15 0Z"/>' : '<circle r="1"/>';
-      return `<g class="pt ${cls}" data-pk="${ptKey(p.kind)}" data-pi="${p.i}" transform="translate(${p.x} ${p.y})">${shape}</g>`;
+      const shape = p.kind === "nm" ? '<path d="M0 -1.15L1.15 0 0 1.15-1.15 0Z"/>'
+        : p.kind === "exit" ? '<rect x="-0.95" y="-0.95" width="1.9" height="1.9" rx="0.45"/>' : '<circle r="1"/>';
+      const onRoute = p.kind === "exit" && isRouteExit(p.to) ? " route-exit" : "";
+      return `<g class="pt ${cls}${onRoute}" data-pk="${ptKey(p.kind)}" data-pi="${p.i}"${p.to != null ? ` data-to="${p.to}"` : ""} transform="translate(${p.x} ${p.y})">${shape}</g>`;
     }).join("");
     sizePoints(svg);
+  }
+  // an exit of the info card's area that the route leaves through
+  function isRouteExit(to) {
+    const st = state.route?.steps;
+    return !!st && st.length > 1 && infoCard?.z.id === st[0].id && st[1].id === to;
   }
   function sizePoints(svg) {
     const w = svg?.getBoundingClientRect().width;
@@ -753,8 +992,8 @@ async function main() {
 
   function renderPointsUi() {
     const d = infoCard.data;
-    const counts = { nm: d.nm.length, q: d.npc.filter((n) => n.q).length, m: d.npc.filter((n) => n.m).length };
-    const label = { nm: "ptNm", q: "ptQuest", m: "ptMission" };
+    const counts = { exit: d.exits.length, nm: d.nm.length, q: d.npc.filter((n) => n.q).length, m: d.npc.filter((n) => n.m).length };
+    const label = { exit: "ptExit", nm: "ptNm", q: "ptQuest", m: "ptMission" };
     const box = $("ptFilters");
     box.innerHTML = `<span class="pt-show">${esc(tr("ptShow"))}</span>` + POINT_KINDS.filter((k) => counts[k]).map((k) =>
       `<button type="button" class="pt-f" data-pf="${k}" aria-pressed="${state.pts[k]}"><span class="pt-ico pt-${k}"></span>${esc(tr(label[k]))} <span class="count">${counts[k]}</span></button>`).join("");
@@ -788,6 +1027,13 @@ async function main() {
   // the details of one NM or NPC, in the page language
   function pointDetail(d, pk, i) {
     const lang = L();
+    if (pk === "exit") {
+      const e = d.exits[i];
+      const to = byId.get(e[0]);
+      const key = e[5] === "boat" ? "boatTo" : e[5] === "airship" ? "airshipTo" : "toArea";
+      return `<b>${esc(tr(key, { a: to ? nameOf(to) : e[0] }))}</b>${to && otherName(to, names, lang) ? `<span class="tip-sub">${esc(otherName(to, names, lang))}</span>` : ""}`
+        + `<span class="tip-kind">${esc(e[4] || "")}</span><span class="tip-kind">${esc(tr("exitClick"))}</span>`;
+    }
     if (pk === "nm") {
       const nm = d.nm[i];
       const lv = nm.lv ? `Lv${nm.lv[0]}${nm.lv[1] !== nm.lv[0] ? `-${nm.lv[1]}` : ""}` : "";
@@ -870,6 +1116,13 @@ async function main() {
   // a tap on a mark (touch) shows its details; a tap elsewhere closes them
   document.addEventListener("click", (ev) => {
     const el = ev.target.closest?.(".pts .pt");
+    if (el?.dataset.pk === "exit") {
+      const to = Number(el.dataset.to);
+      leavePoint();
+      closeLightbox();
+      if (byId.has(to)) select(to);
+      return;
+    }
     if (el) pointAt(el, ev.clientX, ev.clientY);
     else if (!ev.target.closest?.("#ptLists, #ptTip")) leavePoint();
   });
@@ -1146,6 +1399,8 @@ async function main() {
       ev.preventDefault();
       search.focus();
       search.select();
+    } else if (ev.key === "Escape" && state.picking) {
+      setPicking(false);
     } else if (ev.key === "Escape" && !typing) {
       select(null);
     }
@@ -1169,7 +1424,7 @@ async function main() {
     const v = viewer.view, scr = viewer.screen;
     const c = screenToWorld(v, scr.w / 2, scr.h / 2);
     const all = state.exps.size === EXP_KEYS.length;
-    const h = formatHash({ cx: c.x, cy: c.y, s: v.s, area: state.selected, exps: all ? null : EXP_KEYS.filter((k) => state.exps.has(k)) });
+    const h = formatHash({ cx: c.x, cy: c.y, s: v.s, area: state.selected, route: state.route?.from === state.selected ? state.route?.to : null, exps: all ? null : EXP_KEYS.filter((k) => state.exps.has(k)) });
     if (h !== location.hash) history.replaceState(null, "", h);
   }
 
@@ -1186,6 +1441,7 @@ async function main() {
   setPanelWidth(saved.panelW ?? PANEL_WIDTH);
   setInfoWidth(saved.infoW ?? INFO_WIDTH);
   if (saved.pts && typeof saved.pts === "object") for (const k of POINT_KINDS) if (typeof saved.pts[k] === "boolean") state.pts[k] = saved.pts[k];
+  if (saved.pts && saved.pts.exit === undefined) state.pts.exit = true; // exits came in 1.5.0
   if (saved.collapsed && typeof saved.collapsed === "object") {
     for (const m of GROUP_MODES) if (Array.isArray(saved.collapsed[m])) state.collapsed[m] = saved.collapsed[m].map(String);
   }
@@ -1201,6 +1457,7 @@ async function main() {
   if (h.s) viewer.setView(centreOn(h.cx, h.cy, h.s, viewer.screen));
   else viewer.setView(homeView(), { silent: true });
   if (h.area != null && byId.has(h.area)) select(h.area, { fly: !h.s });
+  if (h.area != null && h.route != null && byId.has(h.area) && byId.has(h.route)) setRoute(h.area, h.route, { fly: !h.s });
   drawMinimap();
 }
 

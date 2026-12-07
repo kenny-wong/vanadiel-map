@@ -79,3 +79,17 @@ quest.sections = {
   assert.deepEqual(npcs, [{ id: 17743873, script: "Argus", name: "Argus", at: [132.157, 8.496, -2.187] }, { id: 17743874, script: "OpeningTest", name: "", at: null }]);
   assert.equal(prettyEnum("THE_SALT_OF_THE_EARTH"), "The Salt of the Earth");
 });
+
+test("zone line exits and ship runs come out of zone.yaml", async () => {
+  const { pairRuns, parseTransport, parseZonelineList } = await import("../tools/links-build.js");
+  const yaml = "zonelines:\n\n  z2x0:\n    from:  [-444.042, -16.166, -240.077]\n    to:    jugner_forest\n    at:    [584.034, -8.476, 558.296, 3.141593]\n\ntransport:\n  ship: 17793088\n  runs:\n    selbina_mhaura_boat:\n      door: _6ww\n      dock: [9.294, 0.000, -69.775, 0]\n      voyage:\n        - ship_bound_for_selbina\n        - ship_bound_for_selbina_pirates\n      every:     1152\n      phases:\n        - state:     arriving\n";
+  assert.deepEqual(parseZonelineList(yaml), [{ to: "jugner_forest", from: [-444.042, -16.166, -240.077] }]);
+  const runs = parseTransport(yaml);
+  assert.deepEqual(runs, [{ run: "selbina_mhaura_boat", door: "_6ww", voyage: ["ship_bound_for_selbina", "ship_bound_for_selbina_pirates"] }]);
+  const pairs = pairRuns([
+    { ...runs[0], zone: 248 },
+    { run: "mhaura_selbina_boat", door: "_6xw", voyage: ["ship_bound_for_mhaura"], zone: 249 },
+    { run: "manaclip_bibiki_tours", door: "_04s", voyage: ["manaclipper"], zone: 4 },
+  ]);
+  assert.deepEqual(pairs, [{ a: 248, b: 249, kind: "boat", via: ["ship_bound_for_selbina", "ship_bound_for_selbina_pirates", "ship_bound_for_mhaura"], doorA: "_6ww", doorB: "_6xw" }]);
+});

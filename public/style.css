@@ -497,3 +497,63 @@ body.lb-open .pt-tip { display: flex; }
 
 .lb-frame { position: relative; transform-origin: center; line-height: 0; }
 .lb-stage .lb-frame img { transform: none; }
+
+/* ---------- 1.5.0: exits, ways by boat / airship / warp, routes, clickable region names ---------- */
+.link.way { stroke-dasharray: calc(7px * var(--inv)) calc(5px * var(--inv)); }
+.link.way-boat, .link.way-airship { stroke: #9fd3ff; }
+.link.way-waypoint, .link.way-portal, .link.way-device, .link.way-door { stroke: #e9c2ff; }
+
+.route-seg { stroke: var(--accent); stroke-width: calc(5px * var(--inv)); stroke-linecap: round; fill: none; filter: none; }
+.route-seg.k-boat, .route-seg.k-airship { stroke: #7cc4ff; stroke-dasharray: calc(10px * var(--inv)) calc(7px * var(--inv)); }
+.route-seg.k-entry, .route-seg.k-waypoint, .route-seg.k-portal, .route-seg.k-device, .route-seg.k-door { stroke: #e9c2ff; stroke-dasharray: calc(3px * var(--inv)) calc(6px * var(--inv)); }
+.route { pointer-events: none; }
+#map.has-route .link { stroke-opacity: .2; }
+.zone.on-route { stroke: var(--accent); stroke-width: calc(3px * var(--inv)); fill-opacity: calc(var(--fill) + 0.15); }
+.marker.on-route { outline: 3px solid var(--accent); }
+#map[data-zoom="far"] .marker.on-route { display: block; }
+.route-stops { position: absolute; left: 0; top: 0; pointer-events: none; }
+.route-stop {
+  position: absolute;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  margin: 0;
+  border-radius: 11px;
+  background: #1c1a16;
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  font: 700 12px/18px system-ui, sans-serif;
+  text-align: center;
+  transform: translate(-50%, -50%) scale(var(--inv));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .6);
+  z-index: 6;
+}
+.route-stop.start { background: #16a34a; border-color: #fff; min-width: 16px; height: 16px; }
+.route-stop.end { background: var(--accent); color: #1c1a16; border-color: #fff; }
+#map.picking, #map.picking .zone, #map.picking .marker { cursor: crosshair; }
+
+.route-form { display: flex; gap: 6px; align-items: center; }
+.route-form input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--panel-line); background: rgba(0, 0, 0, .3); color: var(--ink); font: inherit; }
+.route-pick { opacity: 1; height: 32px; white-space: nowrap; }
+.route-pick[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); border-color: var(--accent); }
+.route-sug { position: static; margin-top: 4px; max-height: 260px; }
+.route-sum { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 4px; font-size: 12.5px; color: var(--ink-2); }
+.route-actions { white-space: nowrap; }
+.route-steps { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+.route-steps li { position: relative; display: flex; gap: 10px; padding: 5px 6px 7px; border-radius: 8px; cursor: pointer; }
+.route-steps li:hover { background: rgba(255, 255, 255, .08); }
+.route-steps li:not(:last-child)::after { content: ""; position: absolute; left: 16px; top: 27px; bottom: -5px; border-left: 2px dotted rgba(240, 196, 106, .5); }
+.r-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 12px; background: #1c1a16; z-index: 1; }
+.r-n.start { background: #16a34a; border-color: #fff; }
+.r-n.end { background: var(--accent); color: #1c1a16; border-color: #fff; }
+.r-txt { display: flex; flex-direction: column; min-width: 0; }
+.r-how { color: var(--ink-2); font-size: 12.5px; }
+
+.kids .conn { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.kids .conn .meta { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.pt-exit > * { fill: #22c55e; stroke: #052e16; stroke-width: 0.3; }
+.pt-exit.route-exit > *, .pt.exit-hot > * { fill: var(--accent); stroke: #111; transform: scale(calc(var(--u) * 9)); }
+.pt-exit { cursor: pointer; }
+.pt-ico.pt-exit { background: #22c55e; border-color: #052e16; border-radius: 3px; }
+.lbl.region.show { pointer-events: auto; cursor: zoom-in; }
+.lbl.region.show:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }

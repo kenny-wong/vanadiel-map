@@ -7,6 +7,7 @@ World monitor's client reader (the floor from the picture, put right by the heig
 Writes into public/game/ (git-ignored, like the maps it goes with):
     points.json             {zone: [NMs, quest NPCs, mission NPCs]}   (counts, for the world map)
     points/<zone>.json      {"nm": [...], "npc": [...], "items": {key: [en, ja]}, "quests": {...}, "missions": {...}}
+    exits.json              {zone: [[to, map, px, py, grid, kind], ...]}   (zone lines and ship doors, tools/links.json)
 Each place is [map, px, py, grid] on the 512 x 512 picture (maps.json says how big the saved picture is).
 
     python tools/extract_points.py [--kit ../xifo-kit]
@@ -167,6 +168,20 @@ def main():
         (OUT / "points" / f"{z}.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         index[z] = [len(nms), sum(1 for n in npcs if n.get("q")), sum(1 for n in npcs if n.get("m"))]
     (OUT / "points.json").write_text(json.dumps(index, separators=(",", ":")), encoding="utf-8")
+
+    # exits: where each zone line (or ship's boarding door) of an area is on its map (tools/links.json)
+    raw = json.loads((ROOT / "tools" / "links.json").read_text(encoding="utf-8")).get("exits") or {}
+    exits = {}
+    for zs, rows in raw.items():
+        z = int(zs)
+        if z not in wanted:
+            continue
+        spots = [{"pts": [(r[1], r[3])], "y": r[2]} for r in rows]
+        for r, p in zip(rows, place(maps, z, spots)):
+            if p:
+                exits.setdefault(z, []).append([r[0], *p, r[4]])
+    (OUT / "exits.json").write_text(json.dumps(exits, separators=(",", ":")), encoding="utf-8")
+    print(f"exits on the maps of {len(exits)} areas ({sum(len(v) for v in exits.values())} exits)")
     total = [sum(v[i] for v in index.values()) for i in range(3)]
     print(f"{len(index)} areas: {total[0]} NMs, {total[1]} quest NPCs, {total[2]} mission NPCs")
 
