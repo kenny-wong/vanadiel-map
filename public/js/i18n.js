@@ -155,6 +155,8 @@ export const STRINGS = {
   kpTag_hnm: { en: "HNM", ja: "HNM" },
   kpSize: { en: "Monster picture size", ja: "モンスター画像の大きさ" },
   kpTag_pop: { en: "NM", ja: "NM" },
+  kpTag_lesser: { en: "NM", ja: "NM" },
+  k_lesser: { en: "Long-window NM (every 18-24 h or more)", ja: "長時間POPのNM（18〜24時間以上）" },
   k_home: { en: "Home point", ja: "ホームポイント" },
   k_guide: { en: "Survival guide", ja: "サバイバルガイド" },
   k_crag: { en: "Teleport crag", ja: "テレポ先の岩" },

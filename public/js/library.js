@@ -76,6 +76,7 @@ export function setupMonsters(ctx) {
   }
   // the big NMs are picture cards with their name: a ring that holds one is wider
   const isBig = (p) => p.kind === "hnm" || p.kind === "pop";
+  const kindKey = (p) => (p.lesser ? "k_lesser" : `k_${p.kind}`);
   const ringBig = new Set(places.filter((p) => !p.at && isBig(p)).map((p) => p.zone));
   const ringI = new Map();
   for (const p of places) {
@@ -171,7 +172,7 @@ export function setupMonsters(ctx) {
     b.type = "button";
     const pic = isBig(p) ? picOf(p.name) : null;
     const look = !isBig(p) ? "" : pic ? (pic.cut ? " kp-card pic-cut" : " kp-card pic-box") : " kp-card pic-none";
-    b.className = `kp kp-${p.kind}${TP_KINDS.has(p.kind) ? " kp-tp" : ""}${p.exact ? " exact" : ""}${look}${isTop(p) ? " kp-top" : ""}`;
+    b.className = `kp kp-${p.kind}${TP_KINDS.has(p.kind) ? " kp-tp" : ""}${p.exact ? " exact" : ""}${look}${isTop(p) ? " kp-top" : ""}${p.lesser ? " kp-lesser" : ""}`;
     b.dataset.kp = String(i);
     b.style.left = `${p.at[0]}px`;
     b.style.top = `${p.at[1]}px`;
@@ -181,8 +182,8 @@ export function setupMonsters(ctx) {
       b.style.setProperty("--dy", `${dy}px`);
     }
     const face = pic ? `<img class="kp-pic" src="${pic.src}" alt="" loading="lazy" draggable="false">` : `<span class="kp-face">${icon(kpIcon(p), "kp-ico")}</span>`;
-    b.innerHTML = isBig(p) ? `${face}<span class="kp-name"><b>${esc(tr(`kpTag_${p.kind}`))}</b>${esc(p.name)}</span>` : icon(kpIcon(p), "kp-ico");
-    if (isBig(p)) b.setAttribute("aria-label", `${tr(`k_${p.kind}`)}: ${p.name}`);
+    b.innerHTML = isBig(p) ? `${face}<span class="kp-name"><b>${esc(tr(p.lesser ? "kpTag_lesser" : `kpTag_${p.kind}`))}</b>${esc(p.name)}</span>` : icon(kpIcon(p), "kp-ico");
+    if (isBig(p)) b.setAttribute("aria-label", `${tr(kindKey(p))}: ${p.name}`);
     kpLayer.append(b);
     kpEls.push({ p, el: b });
   });
@@ -242,7 +243,7 @@ export function setupMonsters(ctx) {
     cards.forEach(({ p, el }, i) => {
       const r = el.getBoundingClientRect();
       if (!r.width || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) return;
-      items.push({ key: i, x: r.left, y: r.top, w: r.width, h: r.height, prio: (p.kind === "hnm" ? 2 : 1) + (p.exact ? 0.5 : 0) + (isTop(p) ? 3 : 0) + Math.min(0.4, (p.hp || 0) / 1e6) });
+      items.push({ key: i, x: r.left, y: r.top, w: r.width, h: r.height, prio: (p.lesser ? 0.3 : p.kind === "hnm" ? 2 : 1) + (p.exact ? 0.5 : 0) + (isTop(p) ? 3 : 0) + Math.min(0.4, (p.hp || 0) / 1e6) });
     });
     const shown = declutter(items, 2);
     for (const it of items) if (!shown.has(it.key)) cards[it.key].el.classList.add("no-name");
@@ -261,7 +262,7 @@ export function setupMonsters(ctx) {
       const facts = [lv, p.hp ? `HP ${Number(p.hp).toLocaleString()}` : "", p.window ? `⟳ ${span(p.window, L())}` : ""].filter(Boolean).join(" · ");
       const spot = `<span class="tip-kind">${esc(tr(p.exact ? "spotExact" : "spotNear"))}</span>`;
       return (api.picHtml(p.name) || `<span class="kp-tip-pic kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`) + `<b>${esc(p.name)}</b>`
-        + `<span class="tip-kind">${esc(tr(`k_${p.kind}`))} · ${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</span>`
+        + `<span class="tip-kind">${esc(tr(kindKey(p)))} · ${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</span>`
         + (facts ? `<span class="tip-line">${esc(facts)}</span>` : "")
         + (isTop(p) ? `<span class="tip-line nm-top">★ ${esc(tr("nmTop", { a: topWhere(p) }))}</span>` : "")
         + `<span class="tip-kind">${esc(where)}</span>${spot}<span class="tip-kind">${esc(tr("kpClickNm"))}</span>`;
@@ -340,7 +341,7 @@ export function setupMonsters(ctx) {
         ${pic ? `<img class="nm-pic${pic.cut ? " pic-cut" : ""}" src="${pic.src}" alt="">` : `<span class="nm-pic nm-pic-none kp-${p.kind}">${icon(iconOf(fam, eco), "kp-ico")}</span>`}
         <div class="nm-title">
           <h3 id="nmName">${esc(p.name)}</h3>
-          <p class="nm-tags"><b class="nm-tag nm-tag-${p.kind}">${esc(tr(`k_${p.kind}`))}</b>${nm?.k ? ` ${esc(nmKindName(nm.k, L()))}` : ""}</p>
+          <p class="nm-tags"><b class="nm-tag nm-tag-${p.kind}${p.lesser ? " nm-tag-lesser" : ""}">${esc(tr(kindKey(p)))}</b>${nm?.k ? ` ${esc(nmKindName(nm.k, L()))}` : ""}</p>
           <p class="nm-tags">${esc(ecoName(eco, L()))}${fam ? ` · ${esc(fam.replace(/_/g, " "))}` : ""}</p>
           ${isTop(p) ? `<p class="nm-top">★ ${esc(tr("nmTop", { a: topWhere(p) }))}</p>` : ""}
         </div>
@@ -664,7 +665,7 @@ export function setupMonsters(ctx) {
     picCredit();
     for (const { p, el } of kpEls) {
       const tag = el.querySelector(".kp-name b");
-      if (tag) tag.textContent = tr(`kpTag_${p.kind}`);
+      if (tag) tag.textContent = tr(p.lesser ? "kpTag_lesser" : `kpTag_${p.kind}`);
     }
     fillEco();
     renderKeySwitches();

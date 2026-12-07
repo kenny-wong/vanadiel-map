@@ -895,3 +895,10 @@ body.lb-open .pt-tip { display: flex; }
 }
 .nm-facts dd small.nm-in { display: inline; }
 .nm-other { color: var(--accent); font-weight: 600; }
+
+/* ---------- 1.16.0: lesser marks for the long-window NMs that are not big ones ---------- */
+.kp.kp-card.kp-lesser { --sz: calc(var(--kp-s) * .62); --k: #d9b981; z-index: 3; }
+.kp-lesser .kp-name { max-width: calc(var(--sz) * 4.4); font-weight: 600; font-size: max(8.5px, calc(var(--sz) * .3)); border-color: rgba(217, 185, 129, .7); background: rgba(24, 21, 17, .8); }
+.kp-lesser .kp-name b { color: #e8c98f; }
+#map[data-zoom="far"] .kp-lesser { display: none; }
+.nm-tag-lesser { border-color: #d9b981; color: #e8c98f; }

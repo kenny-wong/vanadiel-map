@@ -54,7 +54,7 @@ area by the expansion that added it.
   and aggressive monsters well above you to watch out for. "Colour the map by it" colours every area by how good
   it is. While it is open, monster dots on the area maps take the check colours too.
 - **Key places on the world map**, each switched on or off: HNMs and big NMs (Land Kings, 25,000+ HP or a long
-  window) and big pop NMs (18,000+ HP, and the server's "legendary" ones such as the gods of Ru'Aun Gardens), each
+  window), the lesser NMs that only come back every 18-24 hours (a smaller picture), and big pop NMs (18,000+ HP, and the server's "legendary" ones such as the gods of Ru'Aun Gardens), each
   shown as the monster itself (BG Wiki's picture of it, its family or its model, cut out
   of its backdrop) with a small name under it (red HNM tag); "Monster picture size" sets how big (50 px to start);
   where they overlap, the one that matters more keeps its name; the strongest of an area with several has a gold

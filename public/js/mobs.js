@@ -337,7 +337,7 @@ export const STRONGER_KINGS = new Set(["Nidhogg", "King Behemoth", "Aspidochelon
 export function strongestByGroup(places, groupOf = (p) => p.zone) {
   const groups = new Map();
   for (const p of places) {
-    if (p.kind !== "hnm" && p.kind !== "pop") continue;
+    if ((p.kind !== "hnm" && p.kind !== "pop") || p.lesser) continue; // a lesser NM never takes the star
     const key = groupOf(p);
     (groups.get(key) || groups.set(key, []).get(key)).push(p);
   }
@@ -367,9 +367,10 @@ export function studyLinks(name, page) {
   ];
 }
 
-// game/mobs.json keys -> [{ kind, zone, name, x, z, grid, sp?, lv?, hp?, window? }].
+// game/mobs.json keys -> [{ kind, zone, name, x, z, grid, sp?, lv?, hp?, window?, lesser? }] (lesser: a long-window NM
+// that is not a big one; it gets a smaller mark).
 export function keyPlaces(raw) {
   return (raw?.keys || []).map((k) => (k[0] === "tp"
     ? { kind: k[2], zone: k[1], name: k[3], x: k[4], z: k[5], grid: k[6] || "" }
-    : { kind: k[0], zone: k[1], sp: k[2], name: k[3], x: k[4], z: k[5], grid: k[6] || "", lv: k[7], hp: k[8], window: k[9] }));
+    : { kind: k[0], zone: k[1], sp: k[2], name: k[3], x: k[4], z: k[5], grid: k[6] || "", lv: k[7], hp: k[8], window: k[9], ...(k[10] ? { lesser: true } : {}) }));
 }

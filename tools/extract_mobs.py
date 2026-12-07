@@ -71,6 +71,17 @@ def is_big_nm(nm):
     return hp >= 25000 or (lo >= 64800 and hp >= 10000) or lo >= 172800
 
 
+def is_long_window_nm(nm):
+    """A lesser mark on the world map: an NM out in the world that comes back only every 18 hours or more (the
+    21-24 hour NMs: Diamond Quadav, Old Two-Wings, Skewer Sam...), whatever its HP."""
+    if nm.get("kind") not in OPEN_NM_KINDS or ((nm.get("lvl") or [0, 0])[-1] or 0) > 99:
+        return False
+    t = nm.get("time") or {}
+    w = t.get("timer") or t.get("window")
+    lo = (w[0] if isinstance(w, list) else w) or 0
+    return lo >= 64800
+
+
 def pop_chain(nms, wanted):
     """Which NM's drops pop which: {"zone:name": [needs, gives]}, needs = [[item, NM that drops it, its zone]] for
     the items this NM is popped with, gives = [[item, NM it pops, its zone]] for this NM's drops. Only NMs out in the
@@ -282,8 +293,12 @@ def main():
     nmdata = xp.load_nms()   # the World monitor's NM list, with tools/nm-fixes.json applied
     big = {}
     for nm in nmdata.get("nms") or []:
-        if nm["zone"] in wanted and is_big_nm(nm):
+        if nm["zone"] not in wanted:
+            continue
+        if is_big_nm(nm):
             big.setdefault(nm["zone"], []).append(nm)
+        elif is_long_window_nm(nm):
+            big.setdefault(nm["zone"], []).append({**nm, "lesser": True})
 
     (OUT / "mobs").mkdir(parents=True, exist_ok=True)
     for old in (OUT / "mobs").glob("*.json"):
@@ -406,7 +421,8 @@ def main():
             # called at a ??? / NPC, or in an instanced area (Abyssea): a pop NM, not one that roams on a timer
             kind = "pop" if nm.get("kind") == "forcepop" or area_kind.get(zid) in ("instance", "battlefield") else "hnm"
             keys_out.append([kind, zid, sp, nm["name"], None if cx is None else round(cx), None if cz is None else round(cz),
-                             (p[3] if p else ""), nm.get("lvl"), nm.get("hp"), t.get("timer") or t.get("window")])
+                             (p[3] if p else ""), nm.get("lvl"), nm.get("hp"), t.get("timer") or t.get("window")]
+                            + ([1] if nm.get("lesser") else []))   # 1 = a lesser mark (a long window, not a big NM)
 
         # the area's extent in game units (from where its monsters and NPCs stand), to place key places inside its
         # outline on the world map

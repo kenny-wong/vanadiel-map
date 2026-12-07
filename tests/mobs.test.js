@@ -226,3 +226,18 @@ test("a ring of cards turns away from a card fixed on the map beside it", async 
   const x = 100 + ox - 25, y = 100 + oy - 30;
   assert.ok(x >= 130 || x + 50 <= 80 || y >= 80 || y + 60 <= 20, "stands clear after the turn");
 });
+
+test("a long-window NM that is not a big one is a lesser mark and never takes the star", async () => {
+  const { keyPlaces, strongestByGroup } = await import("../public/js/mobs.js");
+  const places = keyPlaces({ keys: [
+    ["hnm", 200, "great_scorpion", "Serket", -267, 283, "H-7", [70, 70], 40000, [75600, 86400]],
+    ["hnm", 200, "bat", "Old Two-Wings", 10, 20, "G-8", [52, 52], 8150, [75600, 86400], 1],
+    ["hnm", 9, "x", "Lesser A", 0, 0, "", [50, 50], 5000, [75600, 86400], 1],
+    ["hnm", 9, "x", "Lesser B", 0, 0, "", [60, 60], 7000, [75600, 86400], 1],
+  ] });
+  assert.equal(places[0].lesser, undefined);
+  assert.equal(places[1].lesser, true);
+  const top = strongestByGroup(places);
+  assert.equal(top.has(200), false); // one big NM and a lesser one: no star needed
+  assert.equal(top.has(9), false); // lesser NMs alone get none
+});
