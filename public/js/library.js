@@ -160,7 +160,9 @@ export function setupMonsters(ctx) {
   };
   api.picHtml = (name) => {
     const pic = picOf(name);
-    return pic ? `<img class="tip-pic${pic.cut ? " pic-cut" : ""}" src="${pic.src}" alt="" loading="lazy"><span class="tip-src">${esc(tr("picFrom", { src: ctx.pics.src || "BG Wiki" }))}</span>` : "";
+    // (a picture given by hand carries no wiki credit)
+    const credit = ctx.pics?.nm?.[name]?.[4] === "given" ? "" : `<span class="tip-src">${esc(tr("picFrom", { src: ctx.pics.src || "BG Wiki" }))}</span>`;
+    return pic ? `<img class="tip-pic${pic.cut ? " pic-cut" : ""}" src="${pic.src}" alt="" loading="lazy">${credit}` : "";
   };
   const kpEls = [];
   places.forEach((p, i) => {

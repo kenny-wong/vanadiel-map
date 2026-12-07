@@ -49,7 +49,13 @@ def is_big_nm(nm):
     """A notorious monster worth a mark on the world map: a Land King, one of the server's "legendary" species (the
     gods of Ru'Aun Gardens, Kirin, Simurgh...), 25,000 HP or more (18,000 when it is popped with items), a window of
     18 hours or more with 10,000 HP, or a window of two days or more. Only those out in the world."""
-    if nm.get("kind") not in OPEN_NM_KINDS or ((nm.get("lvl") or [0, 0])[-1] or 0) > 99:
+    if ((nm.get("lvl") or [0, 0])[-1] or 0) > 99:
+        return False
+    if nm.get("kind") == "other":
+        # spawned by a script the monitor can't put a timer on (Dark Ixion roaming the past, Lumber Jack after
+        # Weeping Willow, Cemetery Cherry after its saplings): the strong ones count
+        return (nm.get("hp") or 0) >= 25000
+    if nm.get("kind") not in OPEN_NM_KINDS:
         return False
     if nm.get("kind") == "king":
         return True
@@ -273,7 +279,7 @@ def main():
     folders = zone_folders(server)
     crag_at = crags(server)
     species = species_info(mobdb.load_merged(server, ["ecosystems.yaml"]))
-    nmdata = json.loads((xp.MONITOR / "world_monitor" / "nm_data.json").read_text(encoding="utf-8"))
+    nmdata = xp.load_nms()   # the World monitor's NM list, with tools/nm-fixes.json applied
     big = {}
     for nm in nmdata.get("nms") or []:
         if nm["zone"] in wanted and is_big_nm(nm):

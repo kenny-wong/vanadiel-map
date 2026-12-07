@@ -34,6 +34,7 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "public" / "game"
 RAW = ROOT / ".cache" / "pics-raw"   # the pictures as fetched, so they can be cut again without asking twice
+OWN = ROOT / "source" / "nm-pics"     # pictures given by hand (<NM name>.png): used before the wiki's
 API = "https://www.bg-wiki.com/api.php"
 WIKI = "https://www.bg-wiki.com/ffxi/"
 AGENT = "VanadielAtlas/1.8 (unofficial fan map; one-off picture fetch)"
@@ -59,7 +60,8 @@ def cut_out(im):
             return im, True
     rgb = np.asarray(im.convert("RGB")).astype(np.int16)
     lo, hi = rgb.min(2), rgb.max(2)
-    for plain in (lo > 228, hi < 24):          # white, then black backdrop
+    white = lo > 228
+    for plain in (white, hi < 24):             # white, then black backdrop
         ring = np.r_[plain[0], plain[-1], plain[:, 0], plain[:, -1]]
         if ring.mean() < 0.85:
             continue
@@ -68,6 +70,16 @@ def cut_out(im):
         back = np.isin(lbl, list(outside))
         if back.mean() > 0.97 or back.mean() < 0.1:
             continue
+        if plain is white:
+            # backdrop shut in by the monster (between a wing and the neck): sizeable patches of pure white
+            pure = lo > 240
+            sizes = ndimage.sum(np.ones_like(lbl), lbl, index=np.arange(1, lbl.max() + 1))
+            for i, n in enumerate(sizes, start=1):
+                if i in outside or n < 0.0012 * lbl.size:
+                    continue
+                patch = lbl == i
+                if pure[patch].mean() > 0.85:
+                    back |= patch
         alpha = Image.fromarray(np.where(back, 0, 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))
         alpha = alpha.filter(ImageFilter.GaussianBlur(0.7))
         out = im.convert("RGB")
@@ -78,6 +90,39 @@ def cut_out(im):
             out = out.crop((max(0, x0 - 2), max(0, y0 - 2), min(im.width, x1 + 2), min(im.height, y1 + 2)))
         return out, True
     return im.convert("RGB"), False
+
+
+def trim_frame(im):
+    """A picture without the dark or grey strips some screenshots carry along an edge (so a white backdrop is seen
+    as one)."""
+    a = np.asarray(im.convert("RGB")).astype(np.int16).mean(2)
+    x0, y0, x1, y1 = 0, 0, im.width, im.height
+    body = float(np.median(a))
+    if body < 200:          # not a light backdrop: leave it
+        return im
+    while x1 - x0 > 50 and a[y0:y1, x0].mean() < 245:
+        x0 += 1
+    while x1 - x0 > 50 and a[y0:y1, x1 - 1].mean() < 245:
+        x1 -= 1
+    while y1 - y0 > 50 and a[y0, x0:x1].mean() < 245:
+        y0 += 1
+    while y1 - y0 > 50 and a[y1 - 1, x0:x1].mean() < 245:
+        y1 -= 1
+    # only thin strips are a frame; a picture that fills its edges keeps them
+    if max(x0, im.width - x1) > im.width * 0.06 or max(y0, im.height - y1) > im.height * 0.06:
+        return im
+    return im.crop((x0, y0, x1, y1))
+
+
+def own_pictures():
+    """{normalised NM name: file} for the pictures given by hand in source/nm-pics/ (<NM name>.png / .jpg / .webp;
+    git-ignored like the rest of the game's art). They are used before the wiki's."""
+    out = {}
+    if OWN.exists():
+        for f in sorted(OWN.iterdir()):
+            if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                out[norm(f.stem)] = f
+    return out
 
 
 def get(url, tries=3):
@@ -181,7 +226,20 @@ def main():
     (GAME / "pics").mkdir(parents=True, exist_ok=True)
     index = {}
     missing = []
+    given = own_pictures()
     for n in names:
+        mine = given.get(norm(n))
+        if mine:
+            # a picture given by hand: cut out of its backdrop like the wiki's, marked "given" (no wiki credit)
+            name = "own-" + re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") + ".webp"
+            out = GAME / "pics" / name
+            if not out.exists() or out.stat().st_mtime < mine.stat().st_mtime:
+                im, _ = cut_out(trim_frame(Image.open(mine).convert("RGBA")))
+                if im.width > WIDTH:
+                    im = im.resize((WIDTH, round(im.height * WIDTH / im.width)), Image.LANCZOS)
+                im.save(out, "WEBP", quality=86, method=6)
+            index[n] = [name, n, "own", "cut" if Image.open(out).mode == "RGBA" else "box", "given"]
+            continue
         page, got = found.get(n, (None, None))
         if not got or got[0] not in urls:
             missing.append(n)

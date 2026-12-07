@@ -171,10 +171,10 @@ test("fitPoint puts a game position on the world map through an area's fit", () 
 test("a ring of picture cards is wide enough for neighbours to stand clear", async () => {
   const { ringRadius, ringOffsets } = await import("../public/js/mobs.js");
   assert.equal(ringRadius(1, 50), 38);
-  for (const n of [2, 4, 7]) {
+  for (const n of [2, 3, 4, 7]) {
     const offs = ringOffsets(n, ringRadius(n, 50));
     const d = Math.hypot(offs[0][0] - offs[1][0], offs[0][1] - offs[1][1]);
-    assert.ok(d >= 50 * 1.4, `${n} cards: neighbours ${d.toFixed(0)} px apart`);
+    assert.ok(d >= 50 * (n <= 3 ? 2.2 : 1.6), `${n} cards: neighbours ${d.toFixed(0)} px apart`);
   }
 });
 
@@ -199,6 +199,10 @@ test("the strongest big NM of a group with several is picked by HP, then level",
   const byRegion = strongestByGroup(places, (p) => (sky.has(p.zone) ? "Tu'Lia" : `z${p.zone}`));
   assert.equal(byRegion.get("Tu'Lia").name, "Kirin");
   assert.equal(itemWords("seal_of_suzaku"), "Seal of Suzaku");
+  // a Land King and its stronger version with the same figures: the stronger version is the one
+  const aery = [{ kind: "hnm", zone: 154, name: "Fafnir", hp: 60000, lv: [90, 90] }, { kind: "hnm", zone: 154, name: "Nidhogg", hp: 60000, lv: [90, 90] }];
+  assert.equal(strongestByGroup(aery).get(154).name, "Nidhogg");
+  assert.equal(strongestByGroup([...aery].reverse()).get(154).name, "Nidhogg");
 });
 
 test("links to read more about a monster are built from its name", async () => {

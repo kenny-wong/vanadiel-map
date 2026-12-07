@@ -296,7 +296,8 @@ export function ringOffsets(n, radius = 20) {
 
 // The radius (screen px) of a ring of n picture cards of the given size, wide enough that neighbours stand clear
 // of one another (gap: centre-to-centre distance in card sizes).
-export function ringRadius(n, size, gap = 1.5) {
+// A small ring (two or three) is set wider, so the names under the pictures fit side by side too.
+export function ringRadius(n, size, gap = n <= 3 ? 2.3 : 1.7) {
   if (n <= 1) return Math.round(size * 0.75);
   return Math.max(Math.round(size * 0.9), Math.round((size * gap) / (2 * Math.sin(Math.PI / n))));
 }
@@ -327,6 +328,9 @@ export function ringTurn(cards, offsets, fixed, turns = RING_TURNS) {
   return best;
 }
 
+// The stronger versions of the three Land Kings (they take the King's place now and then).
+export const STRONGER_KINGS = new Set(["Nidhogg", "King Behemoth", "Aspidochelone"]);
+
 // The strongest big NM of each group that has two or more (most HP, then the higher level): Map group -> place.
 // groupOf(place) names its group: its region (the strongest of the sky is Kirin, wherever in Tu'Lia it stands), or
 // its area.
@@ -340,10 +344,12 @@ export function strongestByGroup(places, groupOf = (p) => p.zone) {
   const top = new Map();
   for (const [key, list] of groups) {
     if (list.length < 2) continue;
-    const score = (p) => [p.hp || 0, p.lv?.[1] || 0];
+    // (the server gives a Land King and its stronger version the same figures at times: the stronger version wins)
+    const score = (p) => [p.hp || 0, p.lv?.[1] || 0, STRONGER_KINGS.has(p.name) ? 1 : 0];
     top.set(key, list.reduce((a, b) => {
-      const [ha, la] = score(a), [hb, lb] = score(b);
-      return hb > ha || (hb === ha && lb > la) ? b : a;
+      const sa = score(a), sb = score(b);
+      for (let i = 0; i < sa.length; i++) if (sa[i] !== sb[i]) return sb[i] > sa[i] ? b : a;
+      return a;
     }));
   }
   return top;

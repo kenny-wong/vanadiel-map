@@ -35,6 +35,21 @@ def pretty(key):
     return " ".join(w if (w in small and i) else w[:1].upper() + w[1:] for i, w in enumerate(words) if w)
 
 
+def load_nms():
+    """The World monitor's NM list (the whole nm_data.json document) with the atlas's own corrections applied
+    (tools/nm-fixes.json: an NM the monitor mislabels, found by zone and name)."""
+    doc = json.loads((MONITOR / "world_monitor" / "nm_data.json").read_text(encoding="utf-8"))
+    fixes_file = ROOT / "tools" / "nm-fixes.json"
+    fixes = json.loads(fixes_file.read_text(encoding="utf-8")).get("fixes", []) if fixes_file.exists() else []
+    for fix in fixes:
+        hit = [n for n in doc.get("nms") or [] if n.get("zone") == fix["zone"] and n.get("name") == fix["name"]]
+        if not hit:
+            print(f"nm-fixes.json: no NM {fix['name']!r} in zone {fix['zone']} (the monitor's list changed?)")
+        for n in hit:
+            n.update(fix["set"])
+    return doc
+
+
 def timing(nm):
     """The parts of an NM's timing the page words itself (in English or Japanese)."""
     t = nm.get("time") or {}
@@ -90,7 +105,7 @@ def main():
     maps = wm.Maps(cfg.get("ffxi_client_dir") or "", cache_dir=str(CACHE), overlays=wm.pivot_overlays(cfg.get("ashita_dir") or ""))
     if not maps.available():
         sys.exit("no FFXI client (set ffxi_client_dir in the kit's config.json)")
-    nmdata = json.loads((MONITOR / "world_monitor" / "nm_data.json").read_text(encoding="utf-8"))
+    nmdata = load_nms()
     qn = json.loads((ROOT / "tools" / "quest-npcs.json").read_text(encoding="utf-8"))
     areas = json.loads((ROOT / "tools" / "areas.json").read_text(encoding="utf-8"))
     wanted = {a["id"] for a in areas if not a.get("skip")}
