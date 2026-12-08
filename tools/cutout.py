@@ -16,6 +16,8 @@ as backdrop, keeps the large pieces and feathers the edge. GrabCut separates by 
                    "whose": "family" | "model",            ... which is its family's, or a render of its model
                    "crop": [x0, y0, x1, y1],               cut only this part (fractions), enlarged for the model
                    "fill": true,                           fill the holes the model leaves in the monster
+                   "white": 160,                           a render on white: soft cut, shut-in pale gaps too
+                                                           (white_cut; brightness floor of the backdrop)
                    "note": "why"}}
 """
 import numpy as np
@@ -90,6 +92,32 @@ def grab_cut(im, hint=None):
 
 # ---- a background-removal model (rembg, BiRefNet): much better than GrabCut on busy or dark screenshots ----
 # Dev only: `pip install rembg[cpu]` in the dev venv; the model (~220 MB) is downloaded on first use into ~/.rembg.
+def white_cut(im, floor=160):
+    """RGBA picture trimmed to the monster: a render on a white backdrop (JPEG-noisy) cut with soft edges. Backdrop =
+    bright, nearly grey pixels (brightest-channel minimum above floor, spread under 32) that touch the edge or are
+    shut in by the monster (the gaps between Woodland Sage's trunks, the specks between its leaves); the pixels beside
+    it get an alpha from how far they are from white, with the white taken back out of their colour."""
+    rgb = np.asarray(im.convert("RGB")).astype(np.float32)
+    lo, hi = rgb.min(2), rgb.max(2)
+    pale = (lo > floor) & ((hi - lo) < 32)
+    lbl, n = ndimage.label(pale)
+    sizes = ndimage.sum(pale, lbl, range(1, n + 1))
+    back = np.isin(lbl, [i + 1 for i, s in enumerate(sizes) if s >= 2])
+    band = cv2.dilate(back.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    a = np.ones(lo.shape, np.float32)
+    soft = np.clip(((255 - lo) - 30) / 110.0, 0, 1)
+    a[band] = soft[band]
+    a[back] = 0
+    k = np.maximum(a, 0.02)[..., None]
+    col = np.clip((rgb - (1 - a[..., None]) * 255) / k, 0, 255)
+    out = Image.fromarray(np.dstack([col, a * 255]).astype(np.uint8), "RGBA")
+    box = out.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
+    if box:
+        x0, y0, x1, y1 = box
+        out = out.crop((max(0, x0 - 2), max(0, y0 - 2), min(out.width, x1 + 2), min(out.height, y1 + 2)))
+    return out
+
+
 MODEL = "birefnet-general-lite"
 _session = None
 

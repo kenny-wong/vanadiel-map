@@ -34,7 +34,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 
-from cutout import grab_cut, have_model, lift_dark, model_cut
+from cutout import grab_cut, have_model, lift_dark, model_cut, white_cut
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "public" / "game"
@@ -384,7 +384,9 @@ def main():
             im = trim_frame(im)
         hint = hints.get(n, {})
         how = "box"
-        if not hint.get("box"):
+        if hint.get("white"):
+            im, how = white_cut(im, hint["white"]), "cut"
+        elif not hint.get("box"):
             pic, cut = cut_out(im)
             if cut:
                 im, how = pic, "cut"
