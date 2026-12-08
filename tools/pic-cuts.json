@@ -1,20 +1,26 @@
 {
  "_": "Hints for cutting NM screenshots out of their backdrop: see tools/cutout.py. Looked over 2026-12-07.",
  "Abas": {
-  "family": true,
-  "note": "half hidden in a bush"
+  "file": "File:Eft 1 (FFXI).png",
+  "wiki": "ffw",
+  "whose": "model",
+  "note": "the eft model; its screenshot is half hidden in a bush"
  },
  "Antican Consul": {
-  "family": true,
-  "note": "small and blurred in the frame"
+  "file": "File:Antican NM1 (FFXI).png",
+  "wiki": "ffw",
+  "whose": "model",
+  "note": "an Antican NM model (sword and shield); its screenshot is a few pixels"
  },
- "Capricornus": {
-  "family": true,
-  "note": "129 x 116 px screenshot"
+ "Ash Dragon": {
+  "file": "File:Dragon 1 (FFXI).png",
+  "wiki": "ffw",
+  "note": "the user's pick (2026-12-08): the dragon model on the Final Fantasy Wiki",
+  "whose": "model"
  },
- "Chasmic Hornet": {
-  "family": true,
-  "note": "a few pixels in a 179 px screenshot"
+ "Ashtaerh the Gallvexed": {
+  "file": "File:Ashtaerth the Gallvexed.jpg",
+  "note": "FFXIclopedia spells it Ashtaerth"
  },
  "Blobdingnag": {
   "bg": [
@@ -46,32 +52,80 @@
   "note": "a player and two big names in front"
  },
  "Bomb Queen": {
-  "family": true,
-  "note": "a few pixels in a dark cave shot"
+  "file": "File:Bomb (FFXI).png",
+  "wiki": "ffw",
+  "whose": "model",
+  "note": "the bomb model; its screenshot is a few pixels"
+ },
+ "Capricornus": {
+  "file": "File:Pugil 2 (FFXI).png",
+  "wiki": "ffw",
+  "whose": "model",
+  "note": "the purple-finned pugil, as in its 129 px screenshot"
+ },
+ "Chasmic Hornet": {
+  "file": "File:Bee 1 (FFXI).png",
+  "wiki": "ffw",
+  "whose": "model",
+  "note": "the yellow bee (its species); its screenshot is a few pixels"
+ },
+ "Eorthe": {
+  "file": "File:Earth Elemental.jpg",
+  "wiki": "bg",
+  "note": "an Earth Elemental (tier 1 Voidwalker)",
+  "whose": "model"
  },
  "Iriri Samariri": {
-  "family": true,
-  "note": "the cut finds a tree, not the NM"
+  "file": "File:Poroggo 3 (FFXI).png",
+  "wiki": "ffw",
+  "whose": "model",
+  "note": "the blue poroggo (its species); its screenshot is hidden in a spell's glow"
  },
  "Jailer of Faith": {
-  "family": true,
-  "note": "comes out in fragments"
+  "file": "File:Jailer of Faith.jpg",
+  "wiki": "bg",
+  "note": "BG Wiki's shot, cleaner than FFXIclopedia's"
  },
  "Jailer of Fortitude": {
-  "family": true,
-  "note": "comes out in fragments"
+  "file": "File:Jailer of Fortitude.jpg",
+  "wiki": "bg",
+  "keep": "centre",
+  "note": "BG Wiki's shot"
+ },
+ "Jailer of Justice": {
+  "bg": [
+   [
+    0.31,
+    0.8,
+    0.1,
+    0.26
+   ],
+   [
+    0.32,
+    0.5,
+    0.2,
+    0.05
+   ]
+  ],
+  "keep": "centre",
+  "note": "a player and a name in front"
  },
  "Jailer of Temperance": {
-  "family": true,
-  "note": "the energy pillars come with it"
+  "file": "File:Jailer of Temperance.jpg",
+  "wiki": "bg",
+  "note": "BG Wiki's shot; the green pillars are its own"
+ },
+ "Lacus": {
+  "file": "File:Water Elemental.jpg",
+  "wiki": "bg",
+  "note": "a Water Elemental (tier 1 Voidwalker)",
+  "whose": "model"
  },
  "Lumber Jack": {
-  "family": true,
-  "note": "small and dark in the frame"
- },
- "Ophanim": {
-  "family": true,
-  "note": "its eyes come out as holes"
+  "file": "File:Beetle 2 (FFXI).png",
+  "wiki": "ffw",
+  "whose": "model",
+  "note": "the dark beetle with pale patches, as in its small screenshot"
  },
  "Mythril Mouth Monamaq": {
   "bg": [
@@ -97,26 +151,26 @@
   "keep": "centre",
   "note": "a Mythril Guard and both names beside it"
  },
+ "Ophanim": {
+  "file": "File:Hecteyes 1 (FFXI).png",
+  "wiki": "ffw",
+  "whose": "model",
+  "note": "the hecteyes model; the cut of its screenshot leaves its eyes as holes"
+ },
  "Reacton": {
   "keep": "centre",
   "note": "its name and a player's sword beside it"
  },
- "Jailer of Justice": {
-  "bg": [
-   [
-    0.31,
-    0.8,
-    0.1,
-    0.26
-   ],
-   [
-    0.32,
-    0.5,
-    0.2,
-    0.05
-   ]
-  ],
-  "keep": "centre",
-  "note": "a player and a name in front"
+ "Vrtra": {
+  "file": "File:Wyrm 2.png",
+  "wiki": "bg",
+  "note": "the user's pick (2026-12-08): Vrtra's model on black",
+  "whose": "model"
+ },
+ "Woodland Sage": {
+  "file": "File:Category-Treant.jpg",
+  "wiki": "bg",
+  "whose": "family",
+  "note": "the user's pick (2026-12-08)"
  }
 }

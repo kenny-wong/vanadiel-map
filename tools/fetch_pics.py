@@ -43,6 +43,10 @@ OWN = ROOT / "source" / "nm-pics"     # pictures given by hand (<NM name>.png): 
 API = "https://www.bg-wiki.com/api.php"
 FFX_API = "https://ffxiclopedia.fandom.com/api.php"
 FFX_WIKI = "https://ffxiclopedia.fandom.com/wiki/"
+FFW_API = "https://finalfantasy.fandom.com/api.php"     # the Final Fantasy Wiki: model pictures picked by hand
+# wiki -> (API, file name prefix, pics.json source key: none for BG Wiki, credited as "src")
+WIKIS = {"bg": (API, "", None), "ffx": (FFX_API, "ffx-", "ffx"), "ffw": (FFW_API, "ffw-", "ffw")}
+SOURCES = {"ffx": ["FFXIclopedia", FFX_WIKI], "ffw": ["Final Fantasy Wiki", "https://finalfantasy.fandom.com/wiki/"]}
 CUTS = Path(__file__).resolve().parent / "pic-cuts.json"   # hints for cutting screenshots (tools/cutout.py)
 WIKI = "https://www.bg-wiki.com/ffxi/"
 AGENT = "VanadielAtlas/1.8 (unofficial fan map; one-off picture fetch)"
@@ -141,8 +145,15 @@ def get(url, tries=3):
     # (Fandom's picture server turns Python's own HTTPS client and Windows' curl away with a 403 but serves the curl
     # that comes with Git, same user agent)
     if "wikia.nocookie.net" in url:
-        return subprocess.run([CURL, "-sfL", "--retry", str(tries), "-A", AGENT, url], capture_output=True,
-                              check=True, timeout=60).stdout
+        # (it turns a request away now and then: wait and ask again)
+        for i in range(tries):
+            try:
+                return subprocess.run([CURL, "-sfL", "-A", AGENT, url], capture_output=True, check=True,
+                                      timeout=60).stdout
+            except subprocess.CalledProcessError:
+                if i == tries - 1:
+                    raise
+                time.sleep(3 + 4 * i)
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": AGENT})
@@ -332,20 +343,25 @@ def main():
             hit = ffx_search(n, args.wait)
             if hit and (hit[1] or n not in ffx):
                 ffx[n] = hit
+    # a picture chosen by hand (pic-cuts.json "file", from BG Wiki with "wiki": "bg") wins over all of the above
     for n, h in hints.items():
-        if h.get("file") and n in ffx:
-            ffx[n] = (ffx[n][0], h["file"])
+        if h.get("file") and n in names:
+            page = (ffx.get(n) or found.get(n) or (n,))[0]
+            ffx[n] = (page, h["file"], h.get("wiki", "ffx"))
     # last, a file on either wiki named after the NM that its page doesn't show
     for n in want:
         if not (ffx.get(n) or (None, None))[1]:
             for base in (API, FFX_API):
                 f = file_search(base, n, args.wait)
                 if f:
-                    ffx[n] = ((ffx.get(n) or (n, None))[0], f, base)
+                    ffx[n] = ((ffx.get(n) or (n, None))[0], f, "bg" if base == API else "ffx")
                     break
-    ffx_urls = thumbs({v[1] for v in ffx.values() if v[1] and len(v) == 2}, FFX_API, 640)
-    ffx_urls.update(thumbs({v[1] for v in ffx.values() if v[1] and len(v) == 3 and v[2] == API}, API, 640))
-    ffx_urls.update(thumbs({v[1] for v in ffx.values() if v[1] and len(v) == 3 and v[2] == FFX_API}, FFX_API, 640))
+    # (wiki, file) -> url: the same file name can be on two wikis ("Earth Elemental.jpg")
+    by_wiki = {}
+    for v in ffx.values():
+        if v[1]:
+            by_wiki.setdefault(v[2] if len(v) > 2 else "ffx", set()).add(v[1])
+    ffx_urls = {(w, f): u for w, fs in by_wiki.items() for f, u in thumbs(fs, WIKIS[w][0], 640).items()}
 
     (out_dir / "pics").mkdir(parents=True, exist_ok=True)
     newest_rule = max((Path(__file__).parent / "cutout.py").stat().st_mtime,
@@ -398,7 +414,7 @@ def main():
             cuts[n] = make(n, mine, out_dir / "pics" / name, 86, frame=True)
             index[n] = [name, page or n, "own", "box" if cuts[n] == "box" else "cut", "given"]
             continue
-        if got and got[1] == "own" and got[0] in urls:
+        if got and got[1] == "own" and got[0] in urls and not hints.get(n, {}).get("file"):
             f = got[0]
             name = slug(f.split(":", 1)[1].rsplit(".", 1)[0]) + ".webp"
             raw = RAW / name.replace(".webp", ".png")
@@ -406,16 +422,19 @@ def main():
             cuts[n] = make(n, raw, out_dir / "pics" / name)
             index[n] = [name, page, "own", "box" if cuts[n] == "box" else "cut"]
             continue
-        fp, ff, *base = ffx.get(n, (None, None))
-        if ff and ff in ffx_urls:
-            name = "ffx-" + slug(ff.split(":", 1)[1].rsplit(".", 1)[0]) + ".webp"
+        fp, ff, *wiki = ffx.get(n, (None, None))
+        wiki = wiki[0] if wiki else "ffx"
+        if ff and (wiki, ff) in ffx_urls:
+            name = WIKIS[wiki][1] + slug(ff.split(":", 1)[1].rsplit(".", 1)[0]) + ".webp"
             raw = RAW / name.replace(".webp", ".png")
-            fetch_raw(ffx_urls[ff], raw)
+            fetch_raw(ffx_urls[(wiki, ff)], raw)
             how = make(n, raw, out_dir / "pics" / name)
             # a screenshot no cut suits: the family's clean picture rather than a framed scene, when there is one
             if how != "box" or not got:
                 cuts[n] = how
-                index[n] = [name, page or fp, "own", "box" if how == "box" else "cut"] + ([] if base == [API] else ["ffx"])
+                whose = hints.get(n, {}).get("whose", "own")
+                src = WIKIS[wiki][2]
+                index[n] = [name, page or fp, whose, "box" if how == "box" else "cut"] + ([src] if src else [])
                 continue
         if not got or got[0] not in urls:
             missing.append(n)
@@ -430,7 +449,7 @@ def main():
     # {name: BG Wiki page} where the page is not called what the server calls the NM, picture or not
     pages = {n: found[n][0] for n in names if n in found and found[n][0] != n}
     (out_dir / "pics.json").write_text(json.dumps({"src": "BG Wiki", "url": WIKI, "nm": index, "pages": pages,
-                                                "srcs": {"ffx": ["FFXIclopedia", FFX_WIKI]}}, ensure_ascii=False,
+                                                "srcs": SOURCES}, ensure_ascii=False,
                                                separators=(",", ":")), encoding="utf-8")
     used = {v[0] for v in index.values()}
     for old in (out_dir / "pics").glob("*.webp"):
@@ -441,8 +460,9 @@ def main():
         "family": sorted(n for n, v in index.items() if v[2] != "own"), "none": missing,
         "cuts": cuts, "ffx": {n: list(v) for n, v in ffx.items()}}, ensure_ascii=False, indent=1), encoding="utf-8")
     own = sum(1 for v in index.values() if v[2] == "own")
+    models = sum(1 for v in index.values() if v[2] == "model")
     size = sum(p.stat().st_size for p in (out_dir / "pics").glob("*.webp"))
-    print(f"{len(index)} with a picture ({own} their own, {len(index) - own} their family's; "
+    print(f"{len(index)} with a picture ({own} their own, {models} a render of their model, {len(index) - own - models} their family's; "
           f"{len({v[0] for v in index.values()})} files, {size / 1e3:.0f} KB); none for {len(missing)}: {', '.join(missing)}")
 
 

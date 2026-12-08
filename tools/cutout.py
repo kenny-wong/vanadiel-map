@@ -11,7 +11,11 @@ as backdrop, keeps the large pieces and feathers the edge. GrabCut separates by 
                    "bg": [[cx, cy, rx, ry], ...],          ellipses that are surely backdrop (another player...)
                    "box": true,                            keep the screenshot framed (no cut looks right)
                    "family": true,                         use the family picture instead of this one
-                   "file": "File:Other.jpg",               another picture from the same wiki page
+                   "file": "File:Other.jpg",               a picture of the wiki's to use instead
+                   "wiki": "bg",                           ... from BG Wiki (else FFXIclopedia)
+                   "whose": "family" | "model",            ... which is its family's, or a render of its model
+                   "crop": [x0, y0, x1, y1],               cut only this part (fractions), enlarged for the model
+                   "fill": true,                           fill the holes the model leaves in the monster
                    "note": "why"}}
 """
 import numpy as np
@@ -123,6 +127,15 @@ def model_cut(im, hint=None, cache=None):
     global _session
     from rembg import new_session, remove
     hint = hint or {}
+    if hint.get("crop"):
+        # a small monster in a big scene: the part it stands in, enlarged for the model (and a mask of its own)
+        x0, y0, x1, y1 = hint["crop"]
+        im = im.crop((round(im.width * x0), round(im.height * y0), round(im.width * x1), round(im.height * y1)))
+        if min(im.size) < 512:
+            k = 512 / min(im.size)
+            im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        if cache:
+            cache = cache.with_name(cache.name.replace(".mask.png", "") + "-crop-" + "-".join(f"{v:g}" for v in hint["crop"]) + ".mask.png")
     rgb = np.asarray(im.convert("RGB"))
     h, w = rgb.shape[:2]
     # (the model's mask is kept beside the raw picture: a change to the rules below needs no model run)
@@ -144,6 +157,11 @@ def model_cut(im, hint=None, cache=None):
         a[out_of] = 0
     solid = a > 128
     solid = cv2.morphologyEx(solid.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
+    if hint.get("fill"):
+        # a monster the model leaves full of holes (Ophanim's eyes): the holes filled
+        holes = ndimage.binary_fill_holes(solid) & ~solid
+        a[holes] = 255
+        solid |= holes
     lbl, n = ndimage.label(solid)
     if not n:
         return None, 0.0
