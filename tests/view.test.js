@@ -123,3 +123,20 @@ test("the address keeps a route's destination with its start area", async () => 
   assert.equal(parseHash(h).route, 256);
   assert.equal(formatHash({ cx: 10, cy: 20, s: 0.5, area: null, route: 256 }).includes("r="), false);
 });
+
+test("the map opens on the user's chosen view: the lands from Tavnazia to Aht Urhgan beside the panel", async () => {
+  const { START_BOX, startView, PANEL_WIDTH, INFO_WIDTH, screenToWorld } = await import("../public/js/view.js");
+  assert.equal(PANEL_WIDTH, 460);
+  assert.equal(INFO_WIDTH, 555);
+  // on the screen it was chosen on (2531 x 1242 CSS px, panel edge at 473) it gives back that view
+  const v = startView({ w: 2531, h: 1242 }, 473);
+  assert.ok(Math.abs(v.s - 0.2418) < 0.001, String(v.s));
+  const tl = screenToWorld(v, 473, 0), br = screenToWorld(v, 2531, 1242);
+  assert.ok(Math.abs(tl.x - START_BOX.x) < 2 && Math.abs(tl.y - START_BOX.y) < 2);
+  assert.ok(Math.abs(br.x - (START_BOX.x + START_BOX.w)) < 2 && Math.abs(br.y - (START_BOX.y + START_BOX.h)) < 2);
+  // a narrower screen still shows the whole box, centred in the space right of the panel
+  const n = startView({ w: 1600, h: 900 }, 473);
+  const c = screenToWorld(n, 473 + (1600 - 473) / 2, 450);
+  assert.ok(Math.abs(c.x - (START_BOX.x + START_BOX.w / 2)) < 1 && Math.abs(c.y - (START_BOX.y + START_BOX.h / 2)) < 1);
+  assert.ok(n.s * START_BOX.w <= 1600 - 473 + 0.5);
+});

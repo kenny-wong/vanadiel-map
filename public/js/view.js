@@ -112,11 +112,20 @@ function sideWidth(w, screenW, def, min, max) {
   const top = Math.max(min, Math.min(max, screenW - 160));
   return Math.round(Math.min(top, Math.max(min, Number(w) || def)));
 }
-// the controls panel (left): 280-720 px
-export const PANEL_WIDTH = 316;
+// the controls panel (left): 280-720 px (the default is the user's chosen layout, 2026-12-08)
+export const PANEL_WIDTH = 460;
 export const panelWidth = (w, screenW) => sideWidth(w, screenW, PANEL_WIDTH, 280, 720);
 // the area's info card (right), wide enough for its map by default: 300-900 px
-export const INFO_WIDTH = 460;
+export const INFO_WIDTH = 555;
+// The world box the map opens on (the user's chosen view, 2026-12-08): the lands from Tavnazia to Aht Urhgan,
+// fitted into the space the panel leaves free; "Whole world" (0) still shows all of the base map.
+export const START_BOX = { x: 5578, y: 237, w: 8511, h: 5136 };
+export function startView(screen, left) {
+  const room = { w: Math.max(1, screen.w - left), h: screen.h };
+  const s = Math.min(room.w / START_BOX.w, room.h / START_BOX.h);
+  const v = centreOn(START_BOX.x + START_BOX.w / 2, START_BOX.y + START_BOX.h / 2, s, room);
+  return { ...v, x: v.x + left };
+}
 export const infoWidth = (w, screenW) => sideWidth(w, screenW, INFO_WIDTH, 300, 900);
 
 // Zoom band for what the map shows: "far" (whole world), "mid", or "near".

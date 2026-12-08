@@ -70,3 +70,9 @@ test("geometry helpers", () => {
   assert.ok(!containsPoint(sq, 15, 5));
   assert.equal(ringsToPath(sq), "M0 0L10 0L10 10L0 10Z");
 });
+
+test("the map opens on the world as of Aht Urhgan", async () => {
+  const { START_STEP } = await import("../public/js/catalog.js");
+  assert.equal(EXPANSIONS[START_STEP].key, "toau");
+  assert.deepEqual([...upTo(START_STEP)], ["original", "zilart", "cop", "toau"]);
+});

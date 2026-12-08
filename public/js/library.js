@@ -41,7 +41,7 @@ export function setupMonsters(ctx) {
 
   // ---- settings: key places switched on, hunting level ----
   const saved = ctx.saved || {};
-  state.kp = { hnm: true, pop: true, aby: false, void: false, home: false, guide: false, crag: true, maw: false, waypoint: false };
+  state.kp = { hnm: true, pop: true, aby: false, void: false, home: false, guide: false, crag: false, maw: false, waypoint: false };
   if (saved.kp && typeof saved.kp === "object") {
     for (const k of KEY_KINDS) if (typeof saved.kp[k] === "boolean") state.kp[k] = saved.kp[k];
     // (before 1.19.0 the Abyssea NMs went with the pop NMs' switch: they stay as they were)

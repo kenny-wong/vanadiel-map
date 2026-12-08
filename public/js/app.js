@@ -1,8 +1,8 @@
 import { MapViewer } from "./viewer.js";
-import { INFO_WIDTH, PANEL_WIDTH, centreOn, fitView, formatHash, infoWidth, panelWidth, parseHash, screenToWorld, viewForBox, worldToScreen, zoomBand } from "./view.js";
+import { INFO_WIDTH, PANEL_WIDTH, centreOn, startView, fitView, formatHash, infoWidth, panelWidth, parseHash, screenToWorld, viewForBox, worldToScreen, zoomBand } from "./view.js";
 import {
   EXPANSIONS, EXP_BY_KEY, EXP_KEYS, bbox, countByExpansion, filterZones,
-  ringsToPath, timelineIndex, upTo,
+  START_STEP, ringsToPath, timelineIndex, upTo,
 } from "./catalog.js";
 import { GROUP_MODES, LAND_BY_KEY, groupColor, groupKey, groupOrder, groupZones, landOf, regionAnchors, regionColors, regionOrder } from "./groups.js";
 import { declutter, edgePointer, labelPriority } from "./labels.js";
@@ -21,7 +21,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 const state = {
-  exps: new Set(EXP_KEYS),
+  exps: upTo(START_STEP), // the world as of Aht Urhgan to start; the address keeps any other choice
   newOnly: false,
   selected: null,
   hover: null, // area pointed at in the list, search or info card
@@ -1778,8 +1778,8 @@ async function main() {
   function writeHash() {
     const v = viewer.view, scr = viewer.screen;
     const c = screenToWorld(v, scr.w / 2, scr.h / 2);
-    const all = state.exps.size === EXP_KEYS.length;
-    const h = formatHash({ cx: c.x, cy: c.y, s: v.s, area: state.selected, route: state.route?.from === state.selected ? state.route?.to : null, exps: all ? null : EXP_KEYS.filter((k) => state.exps.has(k)) });
+    const start = timelineIndex(state.exps) === START_STEP; // the default is left out; anything else (all too) is written
+    const h = formatHash({ cx: c.x, cy: c.y, s: v.s, area: state.selected, route: state.route?.from === state.selected ? state.route?.to : null, exps: start ? null : EXP_KEYS.filter((k) => state.exps.has(k)) });
     if (h !== location.hash) history.replaceState(null, "", h);
   }
 
@@ -1822,7 +1822,7 @@ async function main() {
   if (h.exps) state.exps = new Set(h.exps.filter((k) => EXP_BY_KEY[k]));
   applyLanguage();
   if (h.s) viewer.setView(centreOn(h.cx, h.cy, h.s, viewer.screen));
-  else viewer.setView(homeView(), { silent: true });
+  else viewer.setView(startView(viewer.screen, panelEdge()), { silent: true });
   if (h.area != null && byId.has(h.area)) select(h.area, { fly: !h.s });
   if (h.area != null && h.route != null && byId.has(h.area) && byId.has(h.route)) setRoute(h.area, h.route, { fly: !h.s });
   drawMinimap();

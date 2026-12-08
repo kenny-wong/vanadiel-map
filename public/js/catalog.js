@@ -13,6 +13,8 @@ export const EXPANSIONS = [
 ];
 
 export const EXP_KEYS = EXPANSIONS.map((e) => e.key);
+// the timeline step the map opens on: the world as of Treasures of Aht Urhgan (the user's choice, 2026-12-08)
+export const START_STEP = EXP_KEYS.indexOf("toau");
 export const EXP_BY_KEY = Object.fromEntries(EXPANSIONS.map((e) => [e.key, e]));
 
 export const KINDS = {
