@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dropChance, dropRows, dropsHtml, gearText, iconHtml, isKey, itemTipHtml, jobsText, pct, slotText, typeText, usesLines } from "../public/js/items.js";
+import { atLeastOnce, dropChance, dropRows, mergeDrops, dropsHtml, gearText, iconHtml, isKey, itemTipHtml, jobsText, pct, slotText, typeText, usesLines } from "../public/js/items.js";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -91,4 +91,20 @@ test("dropsHtml and itemTipHtml: icons, names, Rare / Ex, description, uses, cha
   const ring = itemTipHtml(rows.find((r) => r.key === "defending_ring"), items, "en", esc);
   assert.match(ring, /share of the group's 100%/);
   assert.match(ring, /Lv 70 · All jobs/);
+});
+
+test("the same drop listed twice is one row rolled twice (Kirin's two identical groups)", () => {
+  const g = [null, 150, [["square_of_shining_cloth", 40], ["damascus_ingot", 30], ["orichalcum_ingot", 30]]];
+  const kirin = [["kirins_pole", 150], g, JSON.parse(JSON.stringify(g)), ["kirins_pole", 100]];
+  assert.deepEqual(mergeDrops(kirin).map((e) => e.n), [1, 2, 1]);
+  const rows = dropRows(kirin, {});
+  assert.equal(rows.filter((r) => r.group).length, 1);
+  assert.equal(rows.find((r) => r.group).rolls, 2);
+  assert.equal(rows.filter((r) => r.key === "kirins_pole").length, 2, "different rates stay apart");
+  assert.ok(Math.abs(atLeastOnce(15, 2) - 27.75) < 1e-9);
+  assert.equal(atLeastOnce(15, 1), 15);
+  const html = dropsHtml(rows, {}, "en", esc);
+  assert.match(html, /One of these <span class="drop-rolls" title="rolled 2 times a kill">×2<\/span>/);
+  const tip = itemTipHtml(rows.find((r) => r.key === "damascus_ingot"), {}, "en", esc);
+  assert.match(tip, /Rolled 2 times a kill: 4\.5% each, so at least one 8\.8%/);
 });

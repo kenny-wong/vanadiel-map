@@ -37,8 +37,25 @@ export function pct(r) {
 // A key drop: gear or a Rare item (what players hunt the NM for), starred and listed first.
 export const isKey = (info) => !!info && (info.t === 6 || info.t === 7 || !!(info.f & RARE));
 
-// An NM's drops as rows for the card: [{ key, chance, th: [TH1..TH4], sub?, info }], a group as one
-// { group: true, chance, th, key } row followed by its items (sub: true, their share of the group's chance).
+// The same drop listed more than once (the server rolls each entry: Kirin's two "one of" groups mean a kill can give
+// two of those items) as one entry with how many rolls: [{ d, n }], in the order first seen.
+export function mergeDrops(drops) {
+  const out = [];
+  const seen = new Map();
+  for (const d of drops || []) {
+    const k = JSON.stringify(d);
+    if (seen.has(k)) seen.get(k).n += 1;
+    else { const e = { d, n: 1 }; seen.set(k, e); out.push(e); }
+  }
+  return out;
+}
+
+// The chance in % of at least one success in n rolls of chance c %.
+export const atLeastOnce = (c, n) => (n > 1 ? (1 - (1 - c / 100) ** n) * 100 : c);
+
+// An NM's drops as rows for the card: [{ key, chance, th: [TH1..TH4], sub?, info, rolls }], a group as one
+// { group: true, chance, th, key, rolls } row followed by its items (sub: true, their share of the group's chance).
+// Chances are per roll; rolls = how many times the server rolls that entry (mergeDrops).
 // Key drops and groups holding one come first, then by chance; items of a group likewise.
 export function dropRows(drops, items) {
   const infoOf = (k) => items?.[k]?.[2] || null;
@@ -46,16 +63,16 @@ export function dropRows(drops, items) {
     key, info: infoOf(key), chance: dropChance(rate) * share,
     th: [1, 2, 3, 4].map((t) => dropChance(rate, t) * share),
   });
-  const blocks = (drops || []).map((d) => {
+  const blocks = mergeDrops(drops).map(({ d, n: rolls }) => {
     if (d[0] != null) {
-      const r = one(d[0], d[1]);
+      const r = { ...one(d[0], d[1]), rolls };
       return { key: isKey(r.info), chance: r.chance, rows: [r] };
     }
     const list = d[2] || [];
     const total = list.reduce((s, g) => s + (g[1] || 0), 0) || 1;
-    const subs = list.map((g) => ({ ...one(g[0], d[1], (g[1] || 0) / total), sub: true, groupChance: dropChance(d[1]) }))
+    const subs = list.map((g) => ({ ...one(g[0], d[1], (g[1] || 0) / total), sub: true, groupChance: dropChance(d[1]), rolls }))
       .sort((a, b) => isKey(b.info) - isKey(a.info) || b.chance - a.chance);
-    const head = { group: true, key: subs.some((s) => isKey(s.info)), chance: dropChance(d[1]), th: [1, 2, 3, 4].map((t) => dropChance(d[1], t)) };
+    const head = { group: true, key: subs.some((s) => isKey(s.info)), chance: dropChance(d[1]), th: [1, 2, 3, 4].map((t) => dropChance(d[1], t)), rolls };
     return { key: head.key, chance: head.chance, rows: [head, ...subs] };
   });
   blocks.sort((a, b) => b.key - a.key || b.chance - a.chance);
@@ -133,6 +150,8 @@ export function gearText(info, lang = "en") {
 
 const W = {
   oneOf: ["One of these", "以下のどれか"],
+  rolls: ["rolled {n} times a kill", "1回の撃破で{n}回抽選"],
+  rollsTip: ["Rolled {n} times a kill: {p} each, so at least one {q}", "1回の撃破で{n}回抽選：各{p}、1個以上は{q}"],
   rare: ["Rare", "レア"], ex: ["Ex", "エクス"],
   noAh: ["Not sold at the auction house", "競売不可"],
   stack: ["Stacks to {n}", "{n}個までスタック"],
@@ -190,14 +209,15 @@ export function iconHtml(info, cls = "iicon") {
 // hover box, as names run long in the card), a group's head row "One of these".
 // Rows carry data-di = the index in rows, for the hover box.
 export function dropsHtml(rows, items, lang, esc) {
+  const rollsMark = (r) => (r.rolls > 1 ? ` <span class="drop-rolls" title="${esc(word("rolls", lang, { n: r.rolls }))}">×${r.rolls}</span>` : "");
   const name = (k) => (lang === "ja" && items?.[k]?.[1]) || items?.[k]?.[0] || String(k).replace(/_/g, " ");
   return `<ul class="drops">${rows.map((r, i) => {
     if (r.group) {
-      return `<li class="drop-grp${r.key ? " key" : ""}"><span class="drop-star" aria-hidden="true">${r.key ? "★" : ""}</span><span class="drop-name">${esc(word("oneOf", lang))}</span><span class="drop-pct">${pct(r.chance)}</span></li>`;
+      return `<li class="drop-grp${r.key ? " key" : ""}"><span class="drop-star" aria-hidden="true">${r.key ? "★" : ""}</span><span class="drop-name">${esc(word("oneOf", lang))}${rollsMark(r)}</span><span class="drop-pct">${pct(r.chance)}</span></li>`;
     }
     return `<li class="drop${r.sub ? " sub" : ""}${isKey(r.info) ? " key" : ""}" tabindex="0" data-di="${i}">`
       + `<span class="drop-star" aria-hidden="true">${!r.sub && isKey(r.info) ? "★" : ""}</span>${iconHtml(r.info)}`
-      + `<span class="drop-name">${esc(name(r.key))}</span><span class="drop-pct">${pct(r.chance)}</span></li>`;
+      + `<span class="drop-name">${esc(name(r.key))}${r.sub ? "" : rollsMark(r)}</span><span class="drop-pct">${pct(r.chance)}</span></li>`;
   }).join("")}</ul>`;
 }
 
@@ -224,5 +244,6 @@ export function itemTipHtml(row, items, lang, esc, areaOf) {
     + (uses.length ? `<div class="itip-uses"><span class="itip-h">${esc(word("usedFor", lang))}</span>${uses.map((u) => `<span>${u.html}</span>`).join("")}</div>` : "")
     + (facts.length ? `<div class="itip-facts">${facts.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "")
     + `<div class="itip-rate"><span>${esc(word("chance", lang, { p: pct(row.chance) }))}${row.sub ? ` <small>${esc(word("groupShare", lang, { p: pct(row.groupChance) }))}</small>` : ""}</span>`
+    + (row.rolls > 1 ? `<span>${esc(word("rollsTip", lang, { n: row.rolls, p: pct(row.chance), q: pct(atLeastOnce(row.chance, row.rolls)) }))}</span>` : "")
     + (th ? `<span>${esc(word("th", lang, { x: th }))}</span>` : "") + `</div>`;
 }
