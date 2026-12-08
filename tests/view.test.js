@@ -134,9 +134,14 @@ test("the map opens on the user's chosen view: the lands from Tavnazia to Aht Ur
   const tl = screenToWorld(v, 473, 0), br = screenToWorld(v, 2531, 1242);
   assert.ok(Math.abs(tl.x - START_BOX.x) < 2 && Math.abs(tl.y - START_BOX.y) < 2);
   assert.ok(Math.abs(br.x - (START_BOX.x + START_BOX.w)) < 2 && Math.abs(br.y - (START_BOX.y + START_BOX.h)) < 2);
-  // a narrower screen still shows the whole box, centred in the space right of the panel
-  const n = startView({ w: 1600, h: 900 }, 473);
-  const c = screenToWorld(n, 473 + (1600 - 473) / 2, 450);
-  assert.ok(Math.abs(c.x - (START_BOX.x + START_BOX.w / 2)) < 1 && Math.abs(c.y - (START_BOX.y + START_BOX.h / 2)) < 1);
-  assert.ok(n.s * START_BOX.w <= 1600 - 473 + 0.5);
+  // a window a little smaller or larger keeps that zoom, centred the same in the space right of the panel
+  for (const scr of [{ w: 2400, h: 1150 }, { w: 3000, h: 1500 }]) {
+    const n = startView(scr, 473);
+    assert.equal(n.s, 0.2418);
+    const c = screenToWorld(n, 473 + (scr.w - 473) / 2, scr.h / 2);
+    assert.ok(Math.abs(c.x - (START_BOX.x + START_BOX.w / 2)) < 1 && Math.abs(c.y - (START_BOX.y + START_BOX.h / 2)) < 1);
+  }
+  // a phone zooms out, though not all the way to the whole box
+  const p = startView({ w: 390, h: 844 }, 0);
+  assert.ok(p.s < 0.1 && p.s * START_BOX.w <= 390 * 1.25 + 0.5);
 });

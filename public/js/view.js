@@ -118,11 +118,13 @@ export const panelWidth = (w, screenW) => sideWidth(w, screenW, PANEL_WIDTH, 280
 // the area's info card (right), wide enough for its map by default: 300-900 px
 export const INFO_WIDTH = 555;
 // The world box the map opens on (the user's chosen view, 2026-12-08): the lands from Tavnazia to Aht Urhgan,
-// fitted into the space the panel leaves free; "Whole world" (0) still shows all of the base map.
+// centred in the space the panel leaves free at the screenshot's zoom, whatever the window's size; only a screen
+// much smaller than the user's (a phone) zooms out to fit. "Whole world" (0) still shows all of the base map.
 export const START_BOX = { x: 5578, y: 237, w: 8511, h: 5136 };
+export const START_SCALE = 0.2418;
 export function startView(screen, left) {
   const room = { w: Math.max(1, screen.w - left), h: screen.h };
-  const s = Math.min(room.w / START_BOX.w, room.h / START_BOX.h);
+  const s = Math.min(START_SCALE, 1.25 * Math.min(room.w / START_BOX.w, room.h / START_BOX.h));
   const v = centreOn(START_BOX.x + START_BOX.w / 2, START_BOX.y + START_BOX.h / 2, s, room);
   return { ...v, x: v.x + left };
 }
