@@ -71,12 +71,12 @@ export function setupMonsters(ctx) {
   const kpLayer = document.createElement("div");
   kpLayer.className = "kp-layer";
   viewer.markers.append(kpLayer);
-  // where each one goes: its exact spot when the area's drawing is fitted to the game's coordinates (zone.fit),
-  // else inside the area's outline by the area's extent, else in a ring around its marker
+  // where each one goes: its exact spot when the area's drawing is fitted to the game's coordinates (zone.fit, or
+  // for an Abyssea area its field's: zone.layoutFit), else inside the area's outline by the area's extent, else in a ring around its marker
   const ringN = new Map();
   for (const p of places) {
     const z = byId.get(p.zone);
-    p.at = fitPoint(z.fit, p.x, p.z);
+    p.at = fitPoint(z.fit || z.layoutFit, p.x, p.z);
     p.exact = !!p.at && p.kind !== "void"; // a Voidwalker NM stands at one of many spots: its mark is the middle one
     if (!p.at && z.shape) p.at = placeOnShape(raw.zones[p.zone]?.ext, bbox(z.shape), z.shape, z.at, p.x, p.z);
     if (!p.at && z.at) ringN.set(p.zone, (ringN.get(p.zone) || 0) + 1);

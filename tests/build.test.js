@@ -156,3 +156,24 @@ test("a past area placed beside its present-day area takes that area's fit for i
   assert.equal(past.fit, undefined);
   assert.equal(other.twin, undefined); // only an area's own past version
 });
+
+test("an Abyssea area takes its field's fit for its NMs (same layout and coordinates)", () => {
+  const areas = [
+    { id: 108, name: "Konschtat Highlands", expansion: "original", kind: "field" },
+    { id: 15, name: "Abyssea - Konschtat", expansion: "abyssea", kind: "instance", region: "Abyssea", parent: 108 },
+    { id: 16, name: "Some Instance", expansion: "abyssea", kind: "instance", parent: 108 },
+  ];
+  const fits = { fits: { 108: [0.29, 100, -0.29, 200, 1] } };
+  const out = buildCatalog(areas, { points: { 108: [5, 5] } }, { shapes: {} }, [], { fits });
+  const aby = out.zones.find((z) => z.id === 15), other = out.zones.find((z) => z.id === 16);
+  assert.deepEqual(aby.layoutFit, [0.29, 100, -0.29, 200]);
+  assert.equal(aby.fit, undefined);
+  assert.equal(aby.twin, undefined); // not its field's other era
+  assert.equal(other.layoutFit, undefined); // only Abyssea areas
+});
+
+test("every Abyssea area with NMs has its field's fit in the built catalogue", () => {
+  const zones = JSON.parse(readFileSync(new URL("../public/data/zones.json", import.meta.url), "utf8"));
+  const list = zones.zones || zones;
+  for (const id of [15, 45, 132]) assert.ok(list.find((z) => z.id === id)?.layoutFit, `area ${id}`);
+});

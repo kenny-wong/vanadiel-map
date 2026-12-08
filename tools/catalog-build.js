@@ -135,6 +135,13 @@ export function buildCatalog(areas, places, shapesFile, links = [], { ships = []
     z.twin = p.id;
     if (p.fit) z.twinFit = p.fit;
   }
+  // an Abyssea area is its field's parallel world, the same layout and game coordinates (Abyssea - Konschtat is
+  // Konschtat Highlands): layoutFit = the field's fit, so its NMs stand at their spots on the field's drawing instead
+  // of in a ring of 20 cards round its marker (rings that wide crossed over one another across the whole map)
+  for (const z of zones) {
+    const p = z.region === "Abyssea" && !z.fit && z.parent != null ? zones.find((o) => o.id === z.parent) : null;
+    if (p?.fit) z.layoutFit = p.fit;
+  }
   // where each way out of an area is, in game coordinates: gates [[to, x, z, kind, ax?, az?]] (tools/links.json exits,
   // ax / az where a zone line lands you in the next area;
   // the page puts them on the world map with zone.fit, else inside the outline by the area's extent)
