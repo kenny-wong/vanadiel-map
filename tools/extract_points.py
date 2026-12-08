@@ -6,7 +6,9 @@ World monitor's client reader (the floor from the picture, put right by the heig
 
 Writes into public/game/ (git-ignored, like the maps it goes with):
     points.json             {zone: [NMs, quest NPCs, mission NPCs]}   (counts, for the world map)
-    points/<zone>.json      {"nm": [...], "npc": [...], "items": {key: [en, ja]}, "quests": {...}, "missions": {...}}
+    points/<zone>.json      {"nm": [...], "npc": [...], "items": {key: [en, ja, details]}, "quests": {...}, "missions": {...}}
+                            (details: tools/item_details.py, for the drops' hover box; every drop of an NM is kept)
+    items/<id>.png          the item icons of every drop and pop item (32 x 32, from the client)
     exits.json              {zone: [[to, map, px, py, grid, kind], ...]}   (zone lines and ship doors, tools/links.json)
 Each place is [map, px, py, grid] on the 512 x 512 picture (maps.json says how big the saved picture is).
 
@@ -27,13 +29,18 @@ import world_monitor_maps as wm  # noqa: E402
 
 SKIP_KINDS = {"unused"}
 SKIP_IDS = {"NONE", "UNKNOWN"}
-DROPS_SHOWN = 10
 
 
 def pretty(key):
     small = {"of", "the", "a", "an", "and", "in", "on", "to", "for", "at", "by", "from", "with"}
     words = key.split("_")
     return " ".join(w if (w in small and i) else w[:1].upper() + w[1:] for i, w in enumerate(words) if w)
+
+
+def item_row(key, details):
+    """[English name, Japanese name, details] of an item: the client's names when it has the item."""
+    en, ja = details.names(key)
+    return [en or pretty(key), ja, details.row(key)]
 
 
 def load_nms(server=None):
@@ -138,6 +145,9 @@ def main():
     areas = json.loads((ROOT / "tools" / "areas.json").read_text(encoding="utf-8"))
     wanted = {a["id"] for a in areas if not a.get("skip")}
     items = nmdata.get("items") or {}
+    import item_details  # noqa: E402  (tools/, beside this file)
+    details = item_details.ItemDetails(cfg.get("ffxi_client_dir") or "", os.environ.get("XIFO_SERVER") or str(ROOT.parent / "xifo-server"),
+                                       items, nmdata.get("uses"), OUT / "items", ROOT / ".cache" / "items")
 
     by_zone = {}
     for nm in nmdata.get("nms") or []:
@@ -177,7 +187,7 @@ def main():
         used_items = set()
         nms = []
         for i, nm in enumerate(group["nm"]):
-            drops = sorted(nm.get("drops") or [], key=lambda d: -(d[1] or 0))[:DROPS_SHOWN]
+            drops = sorted(nm.get("drops") or [], key=lambda d: -(d[1] or 0))
             t = timing(nm)
             for d in drops:
                 # [item, rate] or a group [None, rate, [[item, share %], ...]]: one of the group drops
@@ -205,7 +215,7 @@ def main():
         out = {
             "nm": sorted(nms, key=lambda r: r["n"]),
             "npc": sorted(npcs, key=lambda r: r["n"]),
-            "items": {k: [pretty(k), (items.get(k) or [None, None])[1]] for k in sorted(used_items)},
+            "items": {k: item_row(k, details) for k in sorted(used_items)},
             "quests": qs,
             "missions": ms,
         }
@@ -226,6 +236,7 @@ def main():
                 exits.setdefault(z, []).append([r[0], *p, r[4]])
     (OUT / "exits.json").write_text(json.dumps(exits, separators=(",", ":")), encoding="utf-8")
     print(f"exits on the maps of {len(exits)} areas ({sum(len(v) for v in exits.values())} exits)")
+    print(f"item icons: {details.icons} new in {OUT / 'items'}")
     total = [sum(v[i] for v in index.values()) for i in range(3)]
     print(f"{len(index)} areas: {total[0]} NMs, {total[1]} quest NPCs, {total[2]} mission NPCs")
 

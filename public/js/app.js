@@ -7,6 +7,7 @@ import {
 import { GROUP_MODES, LAND_BY_KEY, groupColor, groupKey, groupOrder, groupZones, landOf, regionAnchors, regionColors, regionOrder } from "./groups.js";
 import { declutter, edgePointer, labelPriority } from "./labels.js";
 import { abyssiteName, areaName, expName, kindName, otherName, pickLang, regionName, t } from "./i18n.js";
+import { iconHtml } from "./items.js";
 import { POINT_KINDS, capList, dropText, logName, nmKindName, placesOn, spawnLines, voidSpots } from "./points.js";
 import { buildGraph, exitsTowards, findRoute, throughAreas } from "./routes.js";
 import { linkPath, routeChain, smoothPath } from "./curves.js";
@@ -1372,7 +1373,8 @@ async function main() {
         + (facts.length ? `<span class="tip-kind">${esc(facts.join(" · "))}</span>` : "")
         + spawnLines(nm, d.items, lang).map((l) => `<span class="tip-line">${esc(l)}</span>`).join("")
         + (nm.how ? `<span class="tip-line tip-how">${esc(nm.how)}</span>` : "")
-        + (nm.d?.length ? `<span class="tip-h">${esc(tr("drops"))}</span>${capList(nm.d.map((x) => dropText(x, d.items, lang)), 6, lang).map((l) => `<span class="tip-line">${esc(l)}</span>`).join("")}` : "")
+        + (nm.d?.length ? `<span class="tip-h">${esc(tr("drops"))}</span>${capList(nm.d.map((x) => iconHtml(d.items?.[x[0] ?? x[2]?.[0]?.[0]]?.[2]) + esc(dropText(x, d.items, lang))), 6, lang)
+          .map((l) => `<span class="tip-line">${l.startsWith("<") ? l : esc(l)}</span>`).join("")}` : "")
         + (where.length ? `<span class="tip-kind">${esc([...new Set(where)].join(", "))}</span>` : "")
         + (nm.vw ? `<span class="tip-kind">${esc(tr("vwTierKi", { n: nm.vw[0], ki: abyssiteName(nm.vw[1], lang) }))}</span><span class="tip-line">${esc(tr("vwSpotNote"))}</span>` : "");
     }

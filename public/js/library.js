@@ -8,7 +8,8 @@ import {
 import { abyssiteName, expName } from "./i18n.js";
 import { bbox } from "./catalog.js";
 import { declutter } from "./labels.js";
-import { dropText, nmKindName, span, spawnLines } from "./points.js";
+import { nmKindName, span, spawnLines } from "./points.js";
+import { dropRows, dropsHtml, itemTipHtml } from "./items.js";
 
 const PAGE = 80; // library entries drawn at a time
 const HUNT_KINDS = new Set(["field", "dungeon"]);
@@ -314,6 +315,7 @@ export function setupMonsters(ctx) {
   let nmShown = null;
   function closeNm() {
     nmCard.hidden = true;
+    hideItemTip();
     nmShown = null;
     for (const { el } of kpEls) el.classList.remove("pinned");
   }
@@ -354,7 +356,7 @@ export function setupMonsters(ctx) {
     ];
     const det = row ? detectsOf(row.flags).map((x) => tr(`d_${x}`)) : [];
     const behave = row ? [isAggro(row) ? tr("aggressive") : tr("nmPassive"), row.flags & FLAG.link ? tr("linksTo") : "", det.length ? tr("detectsBy", { x: det.join(", ") }) : ""].filter(Boolean) : [];
-    const drops = (nm?.d || []).map((x) => dropText(x, d.items, L()));
+    nmDrops = { rows: dropRows(nm?.d, d?.items), items: d?.items };
     const fact = (k, v) => (v ? `<dt>${esc(tr(k))}</dt><dd>${v}</dd>` : "");
     // the pop chain: whose drops pop this one, and what its own drops pop
     const [needs, gives] = raw.chain?.[`${p.zone}:${p.name}`] || [[], []];
@@ -396,7 +398,7 @@ export function setupMonsters(ctx) {
         ${fact("nmGives", chainRows(gives, "→"))}
         ${fact("vwLadder", ladderHtml ? `<span class="vw-ladder">${ladderHtml}</span>` : "")}
         ${fact("nmBehave", behave.length ? lines(behave) : "")}
-        ${fact("nmDrops", drops.length ? `<span class="nm-drops">${lines(drops)}</span>` : "")}
+        ${fact("nmDrops", nmDrops.rows.length ? `<div class="nm-drops">${dropsHtml(nmDrops.rows, nmDrops.items, L(), esc)}</div>` : "")}
       </dl>
       <div class="nm-actions">
         <button type="button" class="nm-btn" id="nmMap">${esc(tr("nmShowMap"))}</button>
@@ -417,8 +419,50 @@ export function setupMonsters(ctx) {
       tr("vwFade"),
     ];
   }
+  // the drops on the open card, and the box with one drop's details (hover, keyboard focus, or a tap on phones)
+  let nmDrops = { rows: [], items: null };
+  const itemTip = $("itemTip");
+  function showItemTip(li) {
+    const row = nmDrops.rows[Number(li.dataset.di)];
+    if (!row) return hideItemTip();
+    itemTip.innerHTML = itemTipHtml(row, nmDrops.items, L(), esc, (z) => (byId.get(z) ? ctx.nameOf(byId.get(z)) : ""));
+    itemTip.hidden = false;
+    for (const x of nmCard.querySelectorAll(".drop.on")) x.classList.toggle("on", x === li);
+    li.classList.add("on");
+    // beside the card, on the side with room; level with the row, kept on screen
+    const r = li.getBoundingClientRect(), c = nmCard.getBoundingClientRect(), t = itemTip.getBoundingClientRect();
+    const right = c.right + 10 + t.width <= innerWidth - 8;
+    const left = right ? c.right + 10 : c.left - 10 - t.width;
+    const x = left >= 8 ? left : Math.max(8, Math.min(innerWidth - t.width - 8, r.left));
+    const y = left >= 8 ? Math.max(8, Math.min(innerHeight - t.height - 8, r.top - 12))
+      : (r.bottom + 6 + t.height <= innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - t.height));
+    itemTip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+  function hideItemTip() {
+    itemTip.hidden = true;
+    for (const x of nmCard.querySelectorAll(".drop.on")) x.classList.remove("on");
+  }
+  nmCard.addEventListener("pointerover", (e) => {
+    const li = e.target.closest?.(".drop");
+    if (li && e.pointerType !== "touch") showItemTip(li);
+  });
+  nmCard.addEventListener("pointerout", (e) => {
+    const li = e.target.closest?.(".drop");
+    if (li && e.pointerType !== "touch" && !li.contains(e.relatedTarget)) hideItemTip();
+  });
+  nmCard.addEventListener("focusin", (e) => { const li = e.target.closest?.(".drop"); if (li) showItemTip(li); });
+  nmCard.addEventListener("focusout", (e) => { if (e.target.closest?.(".drop") && !e.relatedTarget?.closest?.(".drop")) hideItemTip(); });
+  nmCard.addEventListener("click", (e) => {
+    // a tap (phones): the row's box opens, a second tap on the same row closes it
+    const li = e.target.closest?.(".drop");
+    if (!li) return;
+    if (li.classList.contains("on") && !itemTip.hidden && e.pointerType === "touch") hideItemTip();
+    else showItemTip(li);
+  });
+  nmCard.addEventListener("scroll", hideItemTip, true); // (the drop list scrolls under the box)
   function openNm(p, el) {
     nmShown = p;
+    hideItemTip();
     for (const k of kpEls) k.el.classList.toggle("pinned", k.p === p);
     const draw = (d) => {
       if (nmShown !== p) return;

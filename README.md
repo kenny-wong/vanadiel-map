@@ -59,7 +59,8 @@ area by the expansion that added it.
   cut out of its backdrop, else its family's or its model's) with a small name under it (red HNM tag); "Monster
   picture size" sets how big (50 px to start); zoomed in every one shows its name, at middle zoom the one that
   matters more keeps its name where they overlap, and zoomed far out each is a small picture without a name; the strongest of an area with several has a gold
-  star; a click pins a card with its level, HP, jobs, how it appears, behaviour and drops, and links to BG Wiki and
+  star; a click pins a card with its level, HP, jobs, how it appears, behaviour and every drop with its item icon
+  (pointing at a drop shows the item's type, description, gear line, uses and chance, with Treasure Hunter), and links to BG Wiki and
   FFXIclopedia; a picture of your own for an NM goes in `source/nm-pics/<NM name>.png` (git-ignored) and is
   used before the wiki's; each NM follows the expansion filter by the expansion it came with, counted as the
   World monitor does (the content its monster is tagged with, or the newest expansion out when a later version
@@ -105,7 +106,8 @@ page still works, in English names only, with text in place of logos and no area
 ```sh
 python tools/extract_game.py            # about 4 minutes; --size 512 for smaller maps
 node tools/build-quest-npcs.js          # quest / mission NPCs from the server (writes tools/quest-npcs.json)
-python tools/extract_points.py          # about a minute: NMs and those NPCs placed on the maps (public/game/points/)
+python tools/extract_points.py          # about a minute and a half: NMs and those NPCs placed on the maps (public/game/points/),
+                                        # the drops' item details and icons (public/game/items/)
 python tools/extract_mobs.py            # about 5 minutes: the monster library, key places (public/game/mobs*)
 python tools/fetch_pics.py [--out dir]  # about 10 minutes the first time: the big NMs' pictures (public/game/pics*)
 ```

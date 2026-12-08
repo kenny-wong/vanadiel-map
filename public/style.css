@@ -951,3 +951,39 @@ body.lb-open .pt-tip { display: flex; }
 .vw-grey { --vw: #a8a29e; }
 .vw-purple { --vw: #c084fc; }
 .vw-black { --vw: #94a3b8; background: #0b0b0f; }
+
+/* ---------- 1.20.0: drops with their item icons; an item's details in a box on hover ---------- */
+.nm-drops { max-height: 250px; }
+.drops { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.nm-facts dd .drops span { display: inline; }
+.drop, .drop-grp { display: grid; grid-template-columns: 12px auto 1fr auto; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 6px; }
+.drop { cursor: help; }
+.drop:hover, .drop.on, .drop:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
+.drop:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
+.drop-grp { grid-template-columns: 12px 1fr auto; color: var(--ink-3); font-size: 12px; padding-top: 4px; }
+.drop.sub { padding-left: 16px; }
+.drop-star { color: #ffd76a; font-size: 11px; text-align: center; }
+.nm-facts dd .drop-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop.key .drop-name { color: #ffe7a3; font-weight: 600; }
+.nm-facts dd .drop-pct { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 12px; }
+.iicon { width: 22px; height: 22px; display: inline-block; flex: none; }
+.iicon-none { border-radius: 4px; background: rgba(255, 255, 255, .06); }
+.item-tip { z-index: 61; width: max-content; max-width: 330px; font-size: 12.5px; color: var(--ink); gap: 0; }
+.itip { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+.itip > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.itip-icon { width: 40px; height: 40px; }
+.itip-sub { font-size: 12px; color: var(--ink-2); }
+.itip-kind { font-size: 11.5px; color: var(--ink-3); }
+.itip-desc { white-space: pre-line; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--panel-line); line-height: 1.4; }
+.itip-gear { margin-top: 6px; color: var(--ink-2); font-size: 12px; }
+.itip-uses, .itip-facts, .itip-rate { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--panel-line); font-size: 12px; }
+.itip-facts, .itip-rate { color: var(--ink-2); }
+.itip-rate small { color: var(--ink-3); font-size: 11px; }
+.itip-h { color: var(--ink-3); font-size: 11px; }
+.iuse-k { display: inline-block; min-width: 4.2em; margin-right: 4px; padding: 0 5px; border-radius: 4px; background: rgba(255, 255, 255, .07); color: var(--ink-2); font-size: 10.5px; font-weight: 700; text-align: center; }
+.iuse-pop { background: rgba(232, 121, 249, .16); color: #f0abfc; }
+/* the area map's NM box: a small icon before each drop */
+.tip-line .iicon { width: 16px; height: 16px; vertical-align: -3px; margin-right: 5px; }
+@media (max-width: 720px) {
+  .item-tip { max-width: calc(100vw - 16px); }
+}
